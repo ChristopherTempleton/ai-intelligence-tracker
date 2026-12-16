@@ -1,0 +1,97 @@
+:root {
+  color-scheme: dark;
+  --paper: #111c29;
+  --ink: #f6eedb;
+  --muted: #c2ccc5;
+  --gold: #edcd92;
+  --line: #f1e7c933;
+  --serif: Georgia, "Times New Roman", serif;
+  background: var(--paper);
+  color: var(--ink);
+  font: 100%/1.5 system-ui, sans-serif;
+}
+* {box-sizing: border-box}
+[hidden] {display: none !important}
+body {
+  margin: 0;
+  display: grid;
+  grid-template-columns: clamp(215px,23%,322px) minmax(0,1fr);
+  background: radial-gradient(ellipse at 20% 95%,#192d3b,transparent 67%);
+  min-height: 100vh;
+}
+h1,h2,p {margin: 0}
+a {text-decoration: none; color: inherit}
+a:hover {color: var(--gold)}
+a:focus-visible, section:focus-visible {outline: 2px solid var(--gold); outline-offset: 3px}
+aside {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(30px,4vw,65px) 1.8vw 32px 3vw;
+  background: linear-gradient(90deg,#0002,transparent 6%,#0003 7%,#fff1 7.5%,transparent 10%),
+    repeating-linear-gradient(60deg,#ffffff05 0 1px,transparent 1px 3px),#214d47;
+  box-shadow: 4px 0 14px #0003;
+}
+.brand,.signature {text-align: center; font: 400 clamp(1.9rem,3vw,2.7rem)/1 var(--serif); letter-spacing: -.05em}
+.seal {display: block; width: clamp(77px,9vw,130px); margin: 0 auto 1rem; color: var(--gold); fill: none; stroke: currentColor}
+.signature {margin-top: auto; padding: 28px 0 0; font: italic 1.15rem/1.3 var(--serif); color: var(--gold); letter-spacing: -.02em}
+.signature:hover {text-decoration: underline}
+nav {margin: clamp(28px,5vw,76px) 0 16px}
+[role=tablist] {display: flex; flex-direction: column; gap: 5px}
+[role=tab] {display: flex; align-items: center; gap: 11px; padding: 0 clamp(10px,1.35vw,18px); min-height: 49px; border-radius: 4px}
+[role=tab] svg {width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-linejoin: round; stroke-linecap: round; stroke-width: 1.65}
+[role=tab]:hover {background: #ffffff0a}
+[aria-selected=true],[aria-selected=true]:hover {background: #102e2d; color: var(--gold); font-weight: 600}
+main {width: min(100%,1220px); padding: clamp(28px,4.1vw,70px) clamp(25px,4vw,75px); margin: 0 auto}
+header {display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px}
+header span,footer {color: var(--muted); font-size: .875rem}
+time,.eyebrow {font: 600 .79rem/1.45 system-ui,sans-serif; text-transform: uppercase; letter-spacing: .105em; color: var(--gold)}
+h1 {font: 400 clamp(2.65rem,6vw,5.8rem)/1.08 var(--serif); letter-spacing: -.055em; padding-bottom: 1.4rem; border-bottom: 3px double var(--line)}
+.spread {display: grid; grid-template-columns: 55% minmax(0,1fr); gap: 3vw; padding: 2rem 0}
+.engraving {display: block; width: 100%; color: var(--gold); margin-bottom: 1.5rem}
+h2 {font: 400 clamp(1.8rem,3.1vw,3rem)/1.1 var(--serif); letter-spacing: -.04em; text-wrap: pretty; margin: .7rem 0 1rem}
+p,.directory span {color: var(--muted); line-height: 1.58; max-width: 58ch}
+.directory {border-left: 1px solid var(--line); padding-left: 2.7vw}
+.directory h2 {margin: 0 0 1.15rem}
+.directory a {display: block; border-top: 1px solid var(--line); padding: clamp(13px,1.55vw,24px) 0}
+.directory b {display: block; font: 400 clamp(1.42rem,2.15vw,2.1rem)/1.16 var(--serif); letter-spacing: -.03em; margin-bottom: .3rem}
+.directory span {display: block; font-size: .95rem}
+.intro {font: 400 clamp(1.25rem,2.05vw,1.75rem)/1.45 var(--serif); margin-top: 1.75rem; color: var(--ink)}
+.empty {margin: 3rem 0; padding: clamp(1.5rem,4vw,4rem); text-align: center; background: #ffffff04; border-block: 1px solid var(--line)}
+.empty svg {width: 3rem; height: 3rem; color: var(--gold); stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; fill: none}
+.empty p {margin: auto}
+footer {border-top: 1px solid var(--line); padding-top: 1.3rem}
+@media (max-width: 800px) {
+  body {display: block}
+  aside {height: auto; overflow: visible; position: static; padding: 1rem 4vw .55rem; background: #214d47}
+  .brand {display: flex; align-items: center; gap: 12px; font-size: 1.85rem; width: fit-content}
+  .seal {width: 44px; margin: 0}
+  .signature {position: absolute; top: 1.85rem; right: 4vw; padding: 0; font-size: 1rem}
+  nav {margin: 12px 0 0}
+  [role=tablist] {flex-direction: row; justify-content: space-between; gap: 0}
+  [role=tab] {min-height: 46px; padding: 0 1.4vw; font-size: clamp(.8rem,2.8vw,1rem)}
+  [role=tab] svg {display: none}
+  main {padding: 1.7rem 5vw}
+}
+@media (max-width: 620px) {
+  .spread {grid-template-columns: 1fr; gap: 2rem; padding: 1.4rem 0}
+  .directory {border: none; padding: 0}
+  h1 {padding-bottom: 1rem}
+  time {letter-spacing: .05em; font-size: .73rem}
+  header {gap: 6px}
+  header span {font-size: .8rem}
+}
+@media (max-width: 410px) {
+  aside {padding-inline: 2vw}
+  .brand {padding-left: 2vw; font-size: 1.55rem; gap: 6px}
+  .signature {font-size: .89rem}
+  [role=tab] {padding: 0 .8vw; font-size: .79rem}
+}
+@media (max-width: 355px) {
+  .signature {display: none}
+  [role=tab] {font-size: .74rem}
+}
