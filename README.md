@@ -2,7 +2,11 @@
 
 A research dashboard by [Christopher Templeton](https://christophertempleton.github.io/) for following AI news, model releases, security incidents and legislation.
 
-**Phase 1.6 — Historical archive.** The four catalogs each contain ten selected records from 2014–2025. Automatic collection is off. The [current portfolio tracker](https://christophertempleton.github.io/#tracker) is maintained separately.
+[**Open the AI tracker**](https://christophertempleton.github.io/ai-intelligence-tracker/)
+
+**Phase 1.7 — Published historical archive.** The four catalogs each contain ten selected records from 2014–2025. Automatic collection is off. The [original timeline and CSV download](https://christophertempleton.github.io/#tracker) is maintained separately.
+
+GitHub Pages serves the root of the main branch. The portfolio navigation and green AI tracker cover link here. Select Christopher Templeton in the dashboard to return to the portfolio.
 
 ## What readers will see
 
@@ -51,7 +55,7 @@ Phase 1.6 passed in the in-app browser using simulated widths. Repeat these chec
 - [x] 1.4 Build navigation and the five dashboard sections.
 - [x] 1.5 Add 40 sourced historical records, search, filters and date sorting.
 - [x] 1.6 Check desktop and mobile layouts, keyboard navigation and filters.
-- [ ] 1.7 Publish and verify the first dashboard release.
+- [x] 1.7 Publish and verify the first dashboard release.
 
 Later releases will introduce SQLite storage, Python collectors, JSON exports and scheduled updates through GitHub Actions. Each feature will be developed on a branch and reviewed before merging into main.
 
