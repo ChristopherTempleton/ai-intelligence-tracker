@@ -5,17 +5,6 @@ const tabs = Array.from(tabList.querySelectorAll('[role="tab"]'));
 const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
 const mobile = window.matchMedia('(max-width: 800px)');
 
-// This is the reader's local date, not a data refresh timestamp.
-function showDate() {
-  const now = new Date();
-  const time = document.getElementById('today');
-  time.dateTime = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-    .map(number => String(number).padStart(2, '0')).join('-');
-  time.textContent = now.toLocaleDateString('en-US', {
-    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
-  });
-}
-
 function orientTabs() {
   tabList.setAttribute('aria-orientation', mobile.matches ? 'horizontal' : 'vertical');
 }
@@ -67,15 +56,82 @@ tabList.addEventListener('keydown', event => {
   selectTab(tabs[target]);
 });
 
-// Reuse the navigation artwork on the empty catalog pages.
-panels.slice(1).forEach((panel, index) => {
-  panel.querySelector('.empty').prepend(tabs[index + 1].querySelector('svg').cloneNode(true));
-});
 mobile.addEventListener('change', orientTabs);
 window.addEventListener('hashchange', showPanel);
 window.addEventListener('popstate', showPanel);
 window.addEventListener('pageshow', showPanel);
-document.addEventListener('visibilitychange', showDate);
-showDate();
+const records = archive.slice().sort((a, b) => b.date.localeCompare(a.date));
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+  month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'
+});
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function story(record, lead = false) {
+  const card = element('div', '', 'story');
+  const meta = element('div', '', 'eyebrow');
+  const date = element('time', dateFormat.format(new Date(record.date)));
+  date.dateTime = record.date;
+  meta.append(date, ' · ', lead ? record.category : record.type);
+  const link = element('a', record.source + (record.source_url.includes('arxiv.org/') ? ' · arXiv' : '') + ' ↗');
+  link.href = record.source_url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.setAttribute('aria-label', 'Open source for ' + record.title + ' in a new tab');
+  card.append(meta, element('h2', record.title), element('p', record.summary), link);
+  return card;
+}
+
+function catalog(panel, entries) {
+  const tools = element('div', '', 'tools');
+  const search = element('input', '');
+  search.type = 'search';
+  search.placeholder = 'Search ' + panel.id;
+  search.setAttribute('aria-label', search.placeholder);
+  const type = element('select', '');
+  type.setAttribute('aria-label', 'Filter by type');
+  type.add(new Option('All types', ''));
+  const types = new Set(entries.map(r => r.type.split(' · ').pop()));
+  Array.from(types).sort().forEach(value => type.add(new Option(value, value)));
+  const order = element('select', '');
+  order.setAttribute('aria-label', 'Sort by date');
+  order.add(new Option('Newest first', 'desc'));
+  order.add(new Option('Oldest first', 'asc'));
+  const count = element('p', '', 'count');
+  count.setAttribute('role', 'status');
+  const list = element('div', '', 'cards');
+  tools.append(search, type, order);
+  panel.querySelector('.catalog').append(tools, count, list);
+
+  function render() {
+    const query = search.value.trim().toLowerCase();
+    const matches = entries.filter(r =>
+      (!type.value || r.type.split(' · ').pop() === type.value) &&
+      [r.title, r.summary, r.type, r.source, r.date].join(' ').toLowerCase().includes(query));
+    if (order.value === 'asc') matches.reverse();
+    count.textContent = matches.length + ' of ' + entries.length + ' records';
+    list.replaceChildren(...matches.map(r => story(r)));
+    if (!matches.length) list.append(element('p', 'No matches. Try another search or select All types.'));
+  }
+  tools.addEventListener('input', render);
+  render();
+}
+
+document.getElementById('range').textContent = records.length + ' records · ' +
+  records[records.length - 1].date.slice(0, 4) + '–' + records[0].date.slice(0, 4);
+const featured = records.find(r => r.featured) || records[0];
+document.getElementById('lead').append(story(featured, true));
+panels.slice(1).forEach(panel => {
+  const entries = records.filter(r => r.category === panel.id);
+  const link = document.querySelector('.directory a[href="#' + panel.id + '"]');
+  link.querySelector('b').append(element('small', entries.length));
+  link.querySelector('span').textContent = entries[0].title;
+  catalog(panel, entries);
+});
 orientTabs();
 showPanel();

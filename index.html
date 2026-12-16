@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#111c29">
   <title>Morning Edition · AI Tracker</title>
   <link rel="stylesheet" href="style.css">
+  <script defer src="archive.js"></script>
   <script defer src="dashboard.js"></script>
 </head>
 <body>
@@ -51,8 +52,8 @@
   </aside>
   <main>
     <header>
-      <time id="today"></time>
-      <span>Design preview</span>
+      <span class="eyebrow" id="range"></span>
+      <span>Historical archive</span>
     </header>
     <noscript>Enable JavaScript to switch between sections.</noscript>
     <section role="tabpanel" id="overview" aria-labelledby="tab-overview" tabindex="0">
@@ -87,9 +88,7 @@
               <rect x="10" y="10" width="500" height="245" opacity=".5"/>
             </g>
           </svg>
-          <div class="eyebrow">Lead story</div>
-          <h2>The first briefing is in preparation.</h2>
-          <p>This space will highlight one development in AI and explain what it means for people working with technology, evidence and policy.</p>
+          <div id="lead"></div>
         </article>
         <div class="directory">
           <h2 class="eyebrow">Browse the catalog</h2>
@@ -102,25 +101,25 @@
     </section>
     <section role="tabpanel" id="news" aria-labelledby="tab-news" tabindex="0" hidden>
       <h1>News</h1>
-      <p class="intro">Industry announcements, research findings and changes in how organizations use AI.</p>
-      <div class="empty"><h2>No articles yet</h2><p>Each entry will link to the original reporting and group related coverage of the same story.</p></div>
+      <p class="intro">Industry announcements and research milestones. Research dates mark first publication on arXiv.</p>
+      <div class="catalog"></div>
     </section>
     <section role="tabpanel" id="models" aria-labelledby="tab-models" tabindex="0" hidden>
       <h1>Models</h1>
-      <p class="intro">A release history for AI models, from initial announcements to major upgrades and retirements.</p>
-      <div class="empty"><h2>No releases cataloged yet</h2><p>Each record will identify the developer, model version, release date and changes in capabilities or availability.</p></div>
+      <p class="intro">Releases, previews and technical papers. Paper dates mark first publication on arXiv.</p>
+      <div class="catalog"></div>
     </section>
     <section role="tabpanel" id="security" aria-labelledby="tab-security" tabindex="0" hidden>
       <h1>Security</h1>
-      <p class="intro">Public reports of AI security incidents, data exposure and breaches.</p>
-      <div class="empty"><h2>No incident records yet</h2><p>Reports will distinguish confirmed incidents from claims under review and link to supporting disclosures.</p></div>
+      <p class="intro">Entries use the disclosure date. Reports of misuse and data exposure do not always establish a breach.</p>
+      <div class="catalog"></div>
     </section>
     <section role="tabpanel" id="legislation" aria-labelledby="tab-legislation" tabindex="0" hidden>
       <h1>Legislation</h1>
-      <p class="intro">Proposed bills, enacted laws and regulatory decisions affecting AI.</p>
-      <div class="empty"><h2>No legislative records yet</h2><p>Each entry will list its jurisdiction, the date and type of action, and a link to the official text.</p></div>
+      <p class="intro">Legislative and regulatory actions as of the dates shown. Laws may have changed since then.</p>
+      <div class="catalog"></div>
     </section>
-    <footer>Preview only · Data collection is off</footer>
+    <footer>Selected historical records · Automatic updates are off</footer>
   </main>
 </body>
 </html>

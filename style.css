@@ -61,9 +61,6 @@ p,.directory span {color: var(--muted); line-height: 1.58; max-width: 58ch}
 .directory b {display: block; font: 400 clamp(1.42rem,2.15vw,2.1rem)/1.16 var(--serif); letter-spacing: -.03em; margin-bottom: .3rem}
 .directory span {display: block; font-size: .95rem}
 .intro {font: 400 clamp(1.25rem,2.05vw,1.75rem)/1.45 var(--serif); margin-top: 1.75rem; color: var(--ink)}
-.empty {margin: 3rem 0; padding: clamp(1.5rem,4vw,4rem); text-align: center; background: #ffffff04; border-block: 1px solid var(--line)}
-.empty svg {width: 3rem; height: 3rem; color: var(--gold); stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; fill: none}
-.empty p {margin: auto}
 footer {border-top: 1px solid var(--line); padding-top: 1.3rem}
 @media (max-width: 800px) {
   body {display: block}
@@ -94,4 +91,26 @@ footer {border-top: 1px solid var(--line); padding-top: 1.3rem}
 @media (max-width: 355px) {
   .signature {display: none}
   [role=tab] {font-size: .74rem}
+}
+header .eyebrow {color: var(--gold)}
+.directory small {float: right; font: 500 .85rem/2 system-ui; color: var(--gold)}
+.directory a:hover span {color: var(--ink)}
+.story a {display: inline-block; margin-top: .9rem; color: var(--gold); font-size: .91rem; text-decoration: underline; text-underline-offset: .25em}
+.story a:hover {color: var(--ink)}
+.story .eyebrow {text-transform: uppercase; letter-spacing: .075em}
+.tools {display: flex; flex-wrap: wrap; gap: .65rem; margin: 1.6rem 0 .8rem}
+.tools > * {background: #102e2d; color: var(--ink); border: 1px solid #edcd9266; border-radius: 4px; padding: .7rem; min-width: 0; font: inherit}
+.tools input {flex: 2 1 14rem}
+.tools input::placeholder {color: var(--muted)}
+.tools select {flex: 1 1 10rem}
+.tools :focus-visible {outline: 2px solid var(--gold)}
+.count {font-size: .86rem; margin-bottom: 1rem}
+.cards {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,19rem),1fr)); gap: 1rem; margin-bottom: 2rem}
+.cards .story {display: flex; flex-direction: column; background: #ffffff05; padding: clamp(1rem,2vw,1.65rem); border: 1px solid var(--line); border-top: 2px solid #597f72}
+.cards h2 {font-size: clamp(1.55rem,2.25vw,2rem)}
+.cards p {flex: 1; font-size: .96rem}
+.cards a {align-self: flex-start}
+@media(max-width:620px) {
+  .tools input {flex-basis: 100%}
+  .tools select {flex-basis: 40%; padding-inline: .4rem}
 }
