@@ -2,7 +2,7 @@
 
 A research dashboard by [Christopher Templeton](https://christophertempleton.github.io/) for following AI news, model releases, security incidents and legislation.
 
-**Phase 1.5 — Historical archive.** The four catalogs each contain ten selected records from 2014–2025. Automatic collection is off. The [current portfolio tracker](https://christophertempleton.github.io/#tracker) is maintained separately.
+**Phase 1.6 — Historical archive.** The four catalogs each contain ten selected records from 2014–2025. Automatic collection is off. The [current portfolio tracker](https://christophertempleton.github.io/#tracker) is maintained separately.
 
 ## What readers will see
 
@@ -16,7 +16,7 @@ The dashboard uses the portfolio’s Private Library theme. A green **Card Catal
 | Security | What happened, who was affected and what has been confirmed? |
 | Legislation | Which proposals or laws changed, where and when? |
 
-Search each catalog by headline, summary, source, date or type. Combine a search with a type filter and reverse the date order. The source link on each card opens the original publication in a new tab.
+Search each catalog by headline, summary, source, date or type. Use either a displayed date such as `Mar 24, 2023` or an ISO date such as `2023-03-24`. Combine a search with a type filter and reverse the date order. Reset clears the current catalog’s filters, restores newest first and focuses search. The source link on each card opens the original publication in a new tab.
 
 ## Try the dashboard locally
 
@@ -33,6 +33,16 @@ The page structure is in `index.html`, the visual theme is in `style.css`, and `
 
 `archive.js` assigns a JSON array to `archive` so local copies work without a web server. Each record has a stable ID, category, ISO date, type, source, title, summary, original URL and featured flag. Keep one featured record and at least one record in each category. Research papers link to arXiv, which may display later revisions. Company disclosures reflect the reporting organization’s account. Legislation entries describe historical actions.
 
+## Dashboard test checklist
+
+Phase 1.6 passed in the in-app browser using simulated widths. Repeat these checks after changes to the layout, records or search controls.
+
+- Open all five sections at 320, 375, 620, 621, 800, 801, 1024 and 1440 CSS pixels. Check for horizontal scrolling. At 320 pixels the full Unauthorized access label should fit.
+- Use the arrow keys along the tab strip, including both ends. Home and End should move selection and focus together. Check Back, Forward and reload.
+- With the initial archive, expect ten records in each catalog. Check each type and both date orders. An unmatched query should show zero results. Reset should restore all ten.
+- In Security, search for `Mar 24, 2023` to find the ChatGPT incident. Reset, select Data exposure and search for `deepseek` to find one record. Switch sections and go back to check that the selection persists.
+- Check original source links in a browser if automated checks are blocked. During this pass, 37 returned HTTP 200 directly. The FTC, Council of Europe and Council of the EU pages opened successfully in the browser.
+
 ## Release plan
 
 - [x] 1.1 Explore dashboard layouts.
@@ -40,7 +50,7 @@ The page structure is in `index.html`, the visual theme is in `style.css`, and `
 - [x] 1.3 Create a dedicated repository.
 - [x] 1.4 Build navigation and the five dashboard sections.
 - [x] 1.5 Add 40 sourced historical records, search, filters and date sorting.
-- [ ] 1.6 Check desktop and mobile layouts, keyboard navigation and filters.
+- [x] 1.6 Check desktop and mobile layouts, keyboard navigation and filters.
 - [ ] 1.7 Publish and verify the first dashboard release.
 
 Later releases will introduce SQLite storage, Python collectors, JSON exports and scheduled updates through GitHub Actions. Each feature will be developed on a branch and reviewed before merging into main.

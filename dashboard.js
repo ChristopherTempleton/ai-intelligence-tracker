@@ -82,12 +82,22 @@ function story(record, lead = false) {
   link.href = record.source_url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
-  link.setAttribute('aria-label', 'Open source for ' + record.title + ' in a new tab');
+  link.setAttribute('aria-label', link.textContent + ' — Source for ' + record.title + ' (opens in a new tab)');
   card.append(meta, element('h2', record.title), element('p', record.summary), link);
   return card;
 }
 
+// Match printed dates and ISO dates, including punctuation pasted from a card.
+function normalize(text) {
+  return text.toLowerCase().replace(/[’‘]/g, "'").replace(/[,·]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function catalog(panel, entries) {
+  const indexed = entries.map(record => ({
+    record,
+    text: normalize([record.title, record.summary, record.type, record.source,
+      record.date, dateFormat.format(new Date(record.date))].join(' '))
+  }));
   const tools = element('div', '', 'tools');
   const search = element('input', '');
   search.type = 'search';
@@ -105,18 +115,27 @@ function catalog(panel, entries) {
   const count = element('p', '', 'count');
   count.setAttribute('role', 'status');
   const list = element('div', '', 'cards');
-  tools.append(search, type, order);
+  const reset = element('button', 'Reset');
+  reset.type = 'button';
+  reset.addEventListener('click', () => {
+    search.value = '';
+    type.value = '';
+    order.value = 'desc';
+    render();
+    search.focus();
+  });
+  tools.append(search, type, order, reset);
   panel.querySelector('.catalog').append(tools, count, list);
 
   function render() {
-    const query = search.value.trim().toLowerCase();
-    const matches = entries.filter(r =>
-      (!type.value || r.type.split(' · ').pop() === type.value) &&
-      [r.title, r.summary, r.type, r.source, r.date].join(' ').toLowerCase().includes(query));
+    const query = normalize(search.value);
+    const matches = indexed.filter(({record, text}) =>
+      (!type.value || record.type.split(' · ').pop() === type.value) &&
+      text.includes(query)).map(item => item.record);
     if (order.value === 'asc') matches.reverse();
     count.textContent = matches.length + ' of ' + entries.length + ' records';
     list.replaceChildren(...matches.map(r => story(r)));
-    if (!matches.length) list.append(element('p', 'No matches. Try another search or select All types.'));
+    if (!matches.length) list.append(element('p', 'No matches. Try a different search or reset the filters.'));
   }
   tools.addEventListener('input', render);
   render();
