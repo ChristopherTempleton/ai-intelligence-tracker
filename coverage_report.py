@@ -1,15 +1,16 @@
 """Audit the configured feeds against the current reading desk."""
 import argparse
+from datetime import datetime, timezone, timedelta
 import csv
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from collect_feeds import FEEDS
+from collect_feeds import FEEDS, PAGES
 
 
 def report(db):
     db.row_factory=sqlite3.Row
-    for key,url in sorted(FEEDS.items()):
+    for key,url in sorted({**FEEDS, **PAGES}.items()):
         row=db.execute("""SELECT s.name,s.authority,s.url,s.active,
             (SELECT count(*) FROM feed_items WHERE feed_key=s.key) AS collected,
             count(q.item) AS assessed,count(v.item) AS reading,
@@ -27,7 +28,8 @@ def report(db):
         if row['collected']!=row['assessed'] or row['assessed']!=sum(
                 row[k] for k in ('reading','policy','background','needs_check')):
             raise ValueError('Refresh rankings for '+key)
-        yield dict(feed=key,**dict(row))
+        stale=not row['latest_entry'] or datetime.fromisoformat(row['latest_entry']) < datetime.now(timezone.utc)-timedelta(days=60)
+        yield dict(feed=key,older_than_60_days=int(stale),method="page" if key in PAGES else "feed",**dict(row))
 
 
 if __name__=='__main__':
@@ -46,4 +48,4 @@ if __name__=='__main__':
             if r['error']:
                 r['error']="Error: "+r['error']
             writer.writerow(r)
-    print(len(rows),'feeds',sum(r['collected'] for r in rows),'items',sum(r['reading'] for r in rows),'reading')
+    print(len(rows),'sources',sum(r['collected'] for r in rows),'items',sum(r['reading'] for r in rows),'reading')

@@ -1,3 +1,5 @@
+See [direct company monitoring](DIRECT.md) for the 2.5.5 page collectors and the --all option.
+
 # Expanded collection
 
 Phase 2.5.4 supersedes the four-feed defaults below. See [coverage and current commands](COVERAGE.md). Running collect_feeds.py without a filter now checks 16 configured feeds. Refresh the registry first.

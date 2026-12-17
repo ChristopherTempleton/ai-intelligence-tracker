@@ -1,5 +1,6 @@
-"""Collect reviewed RSS and Atom feeds as review candidates. Never publish."""
+"""Collect reviewed RSS, Atom and direct vendor pages as review candidates. Never publish."""
 import argparse
+from direct_pages import PAGES, parse_page
 import html
 import re
 import sqlite3
@@ -136,9 +137,17 @@ def collect(db, key, fetch=download):
         return True
     start = now()
     try:
-        if key not in FEEDS or access != ("atom" if key == "uk-dsit" else "rss") or url != FEEDS[key]:
+        if key in PAGES:
+            if access != 'manual' or url != PAGES[key]:
+                raise ValueError('Endpoint differs from reviewed page registry')
+            try:
+                rows, total, bad = parse_page(fetch(url), key)
+            except (AttributeError, IndexError, StopIteration, TypeError, RuntimeError) as exc:
+                raise ValueError('Unexpected page layout') from exc
+        elif key not in FEEDS or access != ("atom" if key == "uk-dsit" else "rss") or url != FEEDS[key]:
             raise ValueError("Endpoint differs from reviewed feed registry")
-        rows, total, bad = parse(fetch(url), key)
+        else:
+            rows, total, bad = parse(fetch(url), key)
         added = changed = 0
         seen = now()
         with db:
@@ -170,12 +179,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path)
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--feed", choices=FEEDS)
+    group.add_argument("--feed", choices={**FEEDS, **PAGES})
     group.add_argument("--expanded-only", action="store_true")
+    group.add_argument("--pages-only", action="store_true")
+    group.add_argument("--all", action="store_true", help="Check all feeds and direct pages")
     args = parser.parse_args()
+    keys = FEEDS
+    if args.all:
+        keys = {**FEEDS, **PAGES}
+    elif args.pages_only:
+        keys = PAGES
+    elif args.feed:
+        keys = [args.feed]
+    elif args.expanded_only:
+        keys = EXPANDED
     with closing(sqlite3.connect(args.database.resolve().as_uri() + "?mode=rw", uri=True)) as db:
         setup(db)
-        results = [collect(db, key) for key in ([args.feed] if args.feed else EXPANDED if args.expanded_only else FEEDS)]
+        results = [collect(db, key) for key in keys]
     return 0 if all(results) else 1
 
 

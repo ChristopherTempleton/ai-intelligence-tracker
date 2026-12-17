@@ -1,5 +1,6 @@
 """Rebuild the local review queue from feed metadata. No web requests or publishing."""
 import argparse
+from direct_pages import PAGES, LOGS
 import csv
 import re
 import sqlite3
@@ -27,6 +28,7 @@ HOSTS.update({
     "hackernews": {"thehackernews.com"},
     "nist-news": {"www.nist.gov"},
 })
+HOSTS.update({k:{urlsplit(url).hostname} for k,url in PAGES.items()})
 BILL = re.compile(r"BILLS-(\d+[a-z]+\d+)([a-z]+)", re.I)
 INCIDENT = re.compile(r"\b(breach(?:es)?|hack(?:ed|ing|s)?|leak(?:ed|s)?|security incident|data exposure|"
                       r"attack(?:s|ers)?|malicious|compromise[d]?|threat actors?|espionage|ransomware|"
@@ -67,6 +69,9 @@ def validate(r):
         raise ValueError("check publication time")
     if r["feed_key"] == "us-bills" and not (BILL.fullmatch(r["guid"]) and url.endswith("/"+r["guid"])):
         raise ValueError("check bill ID and version")
+    if r["feed_key"] in LOGS:
+        # A shared documentation URL is not a unique event identifier.
+        url += "#" + r["guid"]
     return url, dt
 
 

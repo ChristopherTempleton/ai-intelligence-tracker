@@ -9,6 +9,7 @@ from contextlib import closing
 
 import numpy as np
 from semantic_review import normalized, vectors
+from direct_pages import PAGES
 
 PROMPTS = {
     'incident': [
@@ -127,6 +128,7 @@ def run(db, model):
 
 
 def export(rows,folder):
+    rows=[dict(r,channel='direct' if r['feed_key'] in PAGES else 'feed') for r in rows]
     folder.mkdir(exist_ok=True,parents=True)
     with (folder/'reading-list.csv').open('w',encoding='utf-8-sig',newline='') as f:
         out=csv.DictWriter(f,fieldnames=list(rows[0]))

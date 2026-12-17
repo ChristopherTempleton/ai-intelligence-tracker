@@ -9,6 +9,7 @@ from pathlib import Path
 
 from semantic_review import normalized, vectors
 from process_feeds import CONTEXT, INCIDENT
+from direct_pages import PAGES, LOGS
 
 BROAD = {"bleeping","hackernews","cisa","nist-news","uk-dsit","ms-ai"}
 AI_NAMES = re.compile(r"\b(?:gpt|llama|deepseek|gemma|qwen|grok|nemotron|deepmind|hugging face|"
@@ -46,6 +47,13 @@ def decide(row, sec, model, *, fallback=True):
     if row['status'] == 'invalid':
         return 'check', topic, 'metadata validation failed'
     key = row['feed_key']
+    if key in PAGES:
+        if SECURITY.search(title) or INCIDENT.search(title):
+            return 'priority','security','official vendor security signal, verify scope'
+        if re.search(r'\b(?:model[s]?|gpt|llama|grok[- ]?\d|mistral \d|muse|deepseek-v|gemini \d|'
+                     r'claude (?:opus|sonnet|haiku)|deprecat\w*|retir\w*|end of life|generally available)\b',title):
+            return 'priority','models','vendor model or lifecycle signal'
+        return 'secondary','models' if key in LOGS else 'news','direct vendor update, verify impact'
     if key in BROAD:
         text = title + ' ' + row['tags']
         if not (CONTEXT.search(text) or AI_NAMES.search(text)):
@@ -107,6 +115,8 @@ CREATE VIEW IF NOT EXISTS recall_queue AS
 
 
 def retain(decision,previous):
+    if previous and decision[0]=='policy':
+        return 'secondary','legislation','previous review lead also flagged for policy'
     if previous and decision[0]=='background':
         return 'secondary',previous,'previous review lead retained after rescoring'
     return decision
@@ -141,7 +151,8 @@ def export(db,folder):
     folder.mkdir(parents=True,exist_ok=True)
     for lane in ['priority','secondary','policy','all']:
         cursor=db.execute("""SELECT * FROM recall_queue WHERE lane=? OR ?='all'
-            ORDER BY published_at DESC,item""",(lane,lane))
+            OR (?='policy' AND lane='secondary' AND suggested_topic='legislation')
+            ORDER BY published_at DESC,item""",(lane,lane,lane))
         with (folder/('recall-'+lane+'.csv')).open('w',encoding='utf-8-sig',newline='') as f:
             writer=csv.writer(f)
             writer.writerow([c[0] for c in cursor.description])

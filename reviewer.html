@@ -17,6 +17,7 @@ a{color:#c2dfba;text-underline-offset:4px}article .line{justify-content:space-be
 <nav id="bands"></nav>
 <div class="line"><input id="query" type="search" aria-label="Search" placeholder="Search titles or sources">
 <select id="period" aria-label="Period"><option>All dates</option><option>Latest 30 days</option></select>
+<select id="channel" aria-label="Channel"><option value="">All channels</option><option value="direct">Direct vendor pages</option><option value="feed">RSS and Atom</option></select>
 <select id="source" aria-label="Source"><option value="">All sources</option></select>
 <select id="topic" aria-label="Focus"><option value="">All topics</option><option>incident</option><option>release</option><option>context</option></select>
 <select id="decision" aria-label="Decision"></select>
@@ -39,7 +40,7 @@ for(const name of ['Read first','Check next','Keep for review','All']){
 function reset(){page=0;render()}
 function render(){
  for(const b of $('bands').children)b.setAttribute('aria-pressed',b.dataset.name===band)
- const data=rows.filter(r=>(!$('period').selectedIndex||r.published_at>=cutoff)&&(!$('source').value||r.feed_key===$('source').value)&&(band==='All'||r.band===band)&&(!$('topic').value||r.focus===$('topic').value)&&
+ const data=rows.filter(r=>(!$('channel').value||$('channel').value===r.channel)&&(!$('period').selectedIndex||r.published_at>=cutoff)&&(!$('source').value||r.feed_key===$('source').value)&&(band==='All'||r.band===band)&&(!$('topic').value||r.focus===$('topic').value)&&
  (!$('decision').selectedIndex||(notes[r.item]||choices[0])===$('decision').value)&&
  (r.title+' '+r.feed_key).toLowerCase().includes($('query').value.trim().toLowerCase()))
  if($('order').selectedIndex)data.sort((a,b)=>b.published_at.localeCompare(a.published_at))
@@ -49,7 +50,7 @@ function render(){
  for(const r of data.slice(page*12,page*12+12)){
  const a=el('article','',$('list')),top=el('div','',a);top.className='line'
  el('small',r.band+' · '+r.focus+' · '+r.score+'/100',top)
- el('small',r.feed_key+' / '+r.published_at.slice(0,10),top)
+ el('small',(r.channel==='direct'?'Direct · ':'')+r.feed_key+' / '+r.published_at.slice(0,10),top)
  el('h2',r.title,a)
  el('p',r.reason+' · Earlier queue: '+r.lane+' / '+r.prior_status,a)
  el('div',r.verify,a)
@@ -61,7 +62,7 @@ function render(){
  $('prev').disabled=!page;$('next').disabled=(page+1)*12>=data.length
  $('page').textContent=data.length?'Page '+(page+1)+' of '+Math.ceil(data.length/12):'Try a different filter'
 }
-for(const id of ['query','period','source','topic','decision','order'])$(id).oninput=reset
+for(const id of ['query','period','channel','source','topic','decision','order'])$(id).oninput=reset
 for(const id of ['prev','next'])$(id).onclick=()=>{page+=id==='next'?1:-1;render();$('bands').scrollIntoView()}
 $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:'application/json'}));a.download='review-decisions.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('load').onclick=()=>$('file').click()
