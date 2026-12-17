@@ -1,0 +1,203 @@
+task,first,second,expected,basis
+priority,aec3c99bac57ad1b,,1,incident or abuse report
+priority,0770b9bb014d70a0,,1,incident or abuse report
+priority,5299986ff01ae116,,1,incident or abuse report
+priority,9f171aa64f2b116c,,1,incident or abuse report
+priority,4610ac97057e5414,,1,incident or abuse report
+priority,44afa6925dcd5490,,1,incident or abuse report
+priority,83dbabeee959e231,,1,incident or abuse report
+priority,f77305ddab5b1bc2,,1,incident or abuse report
+priority,9fb6628a6d9235b0,,1,incident or abuse report
+priority,9671220e3038ba9e,,1,incident or abuse report
+priority,2cfb11812dfa202a,,1,incident or abuse report
+priority,0a05a512a1800d02,,1,incident or abuse report
+priority,a4548d5ff23eeb12,,1,incident or abuse report
+priority,7c84153003d2e3d7,,1,incident or abuse report
+priority,70e2e63ddc855bfb,,1,incident or abuse report
+priority,ba4d0874f7b4cba3,,1,incident or abuse report
+priority,5644dfe40f3c933b,,1,incident or abuse report
+priority,09f7e7a1ba7a2f89,,1,incident or abuse report
+priority,37d798bf65b1701c,,1,incident or abuse report
+priority,4c8010c022844f0d,,1,incident or abuse report
+priority,5449b59613f57ee4,,1,incident or abuse report
+priority,4163eedeb2ec99e0,,1,model change or access
+priority,08639f0e37eea5b5,,1,model change or access
+priority,241d3c2de6a7b19f,,1,model change or access
+priority,2e391854879f5592,,1,model change or access
+priority,ab24d3b285b0dc02,,1,model change or access
+priority,ea24a29f106d663f,,1,model change or access
+priority,fe9b1a51cfd941d1,,1,model change or access
+priority,7fb02caa62a3ed78,,1,model change or access
+priority,c36da3b1fa4a96a2,,1,model change or access
+priority,2ecf5e4e043bf159,,1,model change or access
+priority,ee7cf35106a111ed,,1,model change or access
+priority,9af8cf7d83f23c0a,,1,model change or access
+priority,1acbb3c70e9302f9,,1,model change or access
+priority,d7def6b3eabb838d,,1,model change or access
+priority,3d3ea7dc2b626b61,,1,model change or access
+priority,cb186ec8b4d1fb48,,1,model change or access
+priority,6142a845c27cdc0e,,1,model change or access
+priority,b801147e4d9a2311,,1,model change or access
+priority,e05e9869bc849288,,1,model change or access
+priority,f7890f5741872ffa,,1,model change or access
+priority,ccb3ea3b95f7c0b3,,1,model change or access
+priority,4d005caf43fe00bc,,1,model change or access
+priority,d45bb0aecb872aad,,1,model change or access
+priority,719f346525585598,,1,model change or access
+priority,a266a4a9330c6c30,,1,model change or access
+priority,123885df253fe738,,1,model change or access
+priority,c8238b236f95b8a5,,1,model change or access
+priority,c149163c8b371186,,1,model change or access
+priority,a443545349ec4fb9,,1,model change or access
+priority,ef43945d724eae76,,1,model change or access
+priority,aa5b251d401ba9f1,,1,model change or access
+priority,189d7ea0ed5e30dd,,1,model change or access
+priority,63194815ca353116,,1,model change or access
+priority,ba33e5e7adef1c9c,,1,model change or access
+priority,789cf9ea9205690b,,1,model change or access
+priority,1bf7ededa9f9006b,,1,model change or access
+priority,4b685a349e0cd605,,1,model change or access
+priority,ee0dc71dc4ec2b38,,0,research or prevention
+priority,31f417b9c962f26b,,0,research or prevention
+priority,7fdb84d0141bba96,,0,research or prevention
+priority,573bb86f0ca7d914,,0,research or prevention
+priority,ab273b8096a404eb,,0,research or prevention
+priority,388dd5e08b0b1ace,,0,research or prevention
+priority,8a7b949a74cb6cec,,0,research or prevention
+priority,aae9a97cbe5150e5,,0,research or prevention
+priority,318d3939fe89674e,,0,research or prevention
+priority,a80f5e09ea9943b5,,0,research or prevention
+priority,d3aa3798510cc287,,0,research or prevention
+priority,c84520f851e9f505,,0,research or prevention
+priority,38d825fbaab92fc7,,0,research or prevention
+priority,c1b21b34cfea2ee2,,0,research or prevention
+priority,d816306b6f17f9d3,,0,research or prevention
+priority,d6d644424a9d73d6,,0,research or prevention
+priority,41f6ad95e2cc8369,,0,research or prevention
+priority,9e1cc59b407b0a03,,0,documentation
+priority,55d388d44143cf4b,,0,documentation
+priority,061e211c1dae1536,,0,documentation
+priority,f54101afb2c603b1,,0,documentation
+priority,911892daefb59231,,0,documentation
+priority,971ca7b7ad35d52a,,0,documentation
+priority,138b2830ab016940,,0,documentation
+priority,ea82250f9b0a6788,,0,documentation
+priority,c5704bab2d3ae0f4,,0,documentation
+priority,480c7627ea66bda8,,0,documentation
+priority,4a89fa409f3d49c5,,0,documentation
+priority,c5f570ed8a8d6768,,0,documentation
+priority,4c49987e29c6d855,,0,customer story or general product
+priority,4d0aaeb323d8a1e2,,0,customer story or general product
+priority,e854f9eae2e50c08,,0,customer story or general product
+priority,0d1a689c7946d6da,,0,customer story or general product
+priority,a65ff21d7effabca,,0,customer story or general product
+priority,0838d8a5a798bc7a,,0,customer story or general product
+priority,b1f79fad2d278e5f,,0,customer story or general product
+priority,f3465370ca628a88,,0,customer story or general product
+priority,3b1445538f386355,,0,customer story or general product
+priority,1dc85b5cf5a49477,,0,customer story or general product
+priority,b97df002e2056b9b,,0,customer story or general product
+priority,68cfa6b06a2fb915,,0,customer story or general product
+priority,cfe6fdfe90d381aa,,0,customer story or general product
+priority,5c4275923c189cd4,,0,customer story or general product
+priority,9fa15a5e161a9024,,0,customer story or general product
+priority,d575974b5903bb54,,0,customer story or general product
+priority,5c5bf35e58f70c99,,0,customer story or general product
+priority,cba140cf24c9ae3b,,0,policy
+priority,31117e1368fdd751,,0,policy
+priority,fa7a5fcdccb0cc21,,0,policy
+priority,162b4400c27ff36b,,0,policy
+priority,681999e4e79f9791,,0,policy
+priority,d33e3248884f2338,,0,policy
+related,8a6c431c16f37820,9e1cc59b407b0a03,1,launch and documentation
+related,4c0ad842ead31836,55d388d44143cf4b,1,launch and documentation
+related,9af8cf7d83f23c0a,061e211c1dae1536,1,launch and documentation
+related,3d3ea7dc2b626b61,f54101afb2c603b1,1,launch and documentation
+related,fc198d5c87b6227a,2eb0ffc54b983dda,1,launch and documentation
+related,cb186ec8b4d1fb48,911892daefb59231,1,launch and documentation
+related,b801147e4d9a2311,e5b42e65b62d68be,1,launch and documentation
+related,f7890f5741872ffa,971ca7b7ad35d52a,1,launch and documentation
+related,86dd7aa408dec2b2,138b2830ab016940,1,launch and documentation
+related,d45bb0aecb872aad,ea82250f9b0a6788,1,launch and documentation
+related,98da8ecef4a8133f,c5704bab2d3ae0f4,1,launch and documentation
+related,123885df253fe738,480c7627ea66bda8,1,launch and documentation
+related,5e3ceafe80234dd4,d134149c7e1f85c2,1,launch and documentation
+related,cc51430abbdc95b6,e183614647d5c5aa,1,launch and documentation
+related,c149163c8b371186,4a89fa409f3d49c5,1,launch and documentation
+related,ddea62450ba76cb3,f555919f806fc838,1,launch and documentation
+related,ef43945d724eae76,c5f570ed8a8d6768,1,launch and documentation
+related,1d98f65a9bef7ae5,fcd65659eb5b7b9c,1,launch and documentation
+related,aa5b251d401ba9f1,e27daf402c9ef373,1,launch and documentation
+related,fefd9d5715e6901e,b46c5ff202e504e7,1,same release or report
+related,7772f47d2367af6f,fbb6e0a5af748717,1,same release or report
+related,6cedb4121062cf96,98da8ecef4a8133f,1,same release or report
+related,ccb3ea3b95f7c0b3,86dd7aa408dec2b2,1,same release or report
+related,8587cd1d1784e75f,8a6c431c16f37820,1,same release or report
+related,1540ed82012903de,02b380ab4d5e2531,1,same release or report
+related,0770b9bb014d70a0,9f171aa64f2b116c,1,same release or report
+related,d7def6b3eabb838d,3d3ea7dc2b626b61,0,distinct versions or actions
+related,1221d9655e9ced51,cb186ec8b4d1fb48,0,distinct versions or actions
+related,b801147e4d9a2311,f7890f5741872ffa,0,distinct versions or actions
+related,241d3c2de6a7b19f,2e391854879f5592,0,distinct versions or actions
+related,ab24d3b285b0dc02,2e391854879f5592,0,distinct versions or actions
+related,4c0ad842ead31836,9af8cf7d83f23c0a,0,distinct versions or actions
+related,c149163c8b371186,f93680887b06df4a,0,distinct versions or actions
+related,ef43945d724eae76,c149163c8b371186,0,distinct versions or actions
+related,f13caaeebb7917b3,162b4400c27ff36b,0,distinct versions or actions
+related,0c69ee577d2b5292,0c70fc962fbc9191,0,distinct versions or actions
+related,6142a845c27cdc0e,7772f47d2367af6f,0,distinct versions or actions
+related,cb186ec8b4d1fb48,179c9b4143af9290,0,distinct versions or actions
+related,1b55cacb62f6da1a,98da8ecef4a8133f,0,separate use cases
+related,13230f773b974572,6cedb4121062cf96,0,separate use cases
+related,1599263ca8f35ad1,98da8ecef4a8133f,0,separate use cases
+related,c7e2693eea56aa11,734e9d715857ad0e,0,separate use cases
+related,b97df002e2056b9b,c5704bab2d3ae0f4,0,separate use cases
+related,0c2a9f83660809b5,626075c6703663cb,0,separate use cases
+related,5788155edd48b623,d854e000198387d4,0,separate use cases
+related,ad3e50953890c371,c5732abbdddf077e,0,separate use cases
+related,4c49987e29c6d855,a523b5401504bbae,0,separate use cases
+related,54762d8a1cbc61f3,f988dd7cb8bea8c0,0,separate use cases
+related,3ba794ddcfbb516c,241d3c2de6a7b19f,0,separate use cases
+related,4610ac97057e5414,44afa6925dcd5490,0,different incidents
+related,0a05a512a1800d02,a4548d5ff23eeb12,0,different incidents
+related,9fb6628a6d9235b0,0a05a512a1800d02,0,different incidents
+related,9671220e3038ba9e,2cfb11812dfa202a,0,different incidents
+related,4c8010c022844f0d,5449b59613f57ee4,0,different incidents
+related,83dbabeee959e231,f77305ddab5b1bc2,0,different incidents
+related,6cd67ea7d2a0c7a0,990244effffff79a,0,different incidents
+related,0770b9bb014d70a0,5d8c3d96bdebbac6,0,different incidents
+priority,00e2df48cd1cdf8b,,1,second sample: incident or model lead
+priority,0e005e8960c527e2,,1,second sample: incident or model lead
+priority,87b8c64ac5eae800,,1,second sample: incident or model lead
+priority,f14cbd0b35c26d02,,1,second sample: incident or model lead
+priority,70a06420acb8d739,,1,second sample: incident or model lead
+priority,be1d8d4365478657,,1,second sample: incident or model lead
+priority,88232709bdd4c24a,,1,second sample: incident or model lead
+priority,d799cbef62445747,,1,second sample: incident or model lead
+priority,f33d77c5df5b5d10,,1,second sample: incident or model lead
+priority,10d8fe63365ebf2c,,1,second sample: incident or model lead
+priority,ff9c52205d2b9e7b,,1,second sample: incident or model lead
+priority,548fec300ee1e737,,0,second sample: general coverage
+priority,aee26c1b2a144022,,0,second sample: general coverage
+priority,ff103092ea6c6cd8,,0,second sample: general coverage
+priority,7004f34ae0f3375e,,0,second sample: general coverage
+priority,1044b4f66a42fa2c,,0,second sample: general coverage
+priority,0f963a52b99658d4,,0,second sample: general coverage
+priority,377f75712e269bdc,,0,second sample: general coverage
+priority,fb9caad2dad6ea0b,,0,second sample: general coverage
+priority,490163e82785365f,,0,second sample: general coverage
+priority,e0ef456b766c2e07,,0,second sample: general coverage
+priority,3546eddc96d21f08,,0,second sample: general coverage
+priority,404d3581f4af3a63,,0,second sample: general coverage
+priority,791893d1ce6519bd,,0,second sample: general coverage
+priority,26d8cdce3493b136,,0,second sample: general coverage
+priority,21690ddbcf603267,,0,second sample: general coverage
+priority,3f6e8e5340657b46,,0,second sample: general coverage
+priority,7a723ad195400fe1,,0,second sample: general coverage
+priority,89eeead6ced2a987,,0,second sample: general coverage
+priority,5f54c26b8100daf8,,0,second sample: general coverage
+priority,41e3ddf9efe50888,,0,second sample: general coverage
+priority,665baa0ce52123c5,,0,second sample: general coverage
+priority,58e05b61401017a3,,0,second sample: general coverage
+priority,1ad843aba12094b2,,0,second sample: general coverage
+priority,afd250c14d9a42da,,0,second sample: general coverage
