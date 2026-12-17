@@ -1,4 +1,4 @@
-"""Collect four registered RSS feeds as review candidates. Never publish."""
+"""Collect reviewed RSS and Atom feeds as review candidates. Never publish."""
 import argparse
 import html
 import re
@@ -12,13 +12,28 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from xml.etree import ElementTree as ET
 
-# Check the registered endpoints against the reviewed pilot allowlist.
+# Check the registered endpoints against the reviewed endpoint allowlist.
 PILOT = {
     "openai-news": "https://openai.com/news/rss.xml",
     "ms-security": "https://www.microsoft.com/en-us/security/blog/feed/",
     "us-bills": "https://www.govinfo.gov/rss/bills.xml",
     "techcrunch": "https://techcrunch.com/category/artificial-intelligence/feed/",
 }
+EXPANDED = {
+    "google-ai": "https://blog.google/innovation-and-ai/technology/ai/rss/",
+    "hf-blog": "https://huggingface.co/blog/feed.xml",
+    "bleeping": "https://www.bleepingcomputer.com/feed/",
+    "uk-dsit": "https://www.gov.uk/government/organisations/department-for-science-innovation-and-technology.atom",
+    "cisa": "https://www.cisa.gov/cybersecurity-advisories/all.xml",
+    "securityweek": "https://www.securityweek.com/category/artificial-intelligence/feed/",
+    "deepmind": "https://deepmind.google/blog/rss.xml",
+    "nvidia": "https://blogs.nvidia.com/blog/category/deep-learning/feed/",
+    "aws": "https://aws.amazon.com/blogs/machine-learning/feed/",
+    "ms-ai": "https://www.microsoft.com/en-us/research/feed/",
+    "hackernews": "https://feeds.feedburner.com/TheHackersNews",
+    "nist-news": "https://www.nist.gov/news-events/news/rss.xml",
+}
+FEEDS = {**PILOT, **EXPANDED}
 LIMIT = 12 * 1024 * 1024
 AI = re.compile(r"\b(?:ai|artificial intelligence|machine learning|llms?|deepfake[s]?|"
                 r"generative ai|copilot|chatgpt|openai|language models?|foundation models?)\b", re.I)
@@ -46,25 +61,37 @@ def clean(text):
 def parse(data, key):
     if len(data) > LIMIT or b"\x00" in data or re.search(br"<!DOCTYPE|<!ENTITY", data, re.I):
         raise ValueError("Unsupported XML or response too large")
-    items = ET.fromstring(data).findall("./channel/item")
+    root = ET.fromstring(data)
+    atom = key == "uk-dsit"
+    ns = "{http://www.w3.org/2005/Atom}" if atom else ""
+    items = root.findall(ns+"entry" if atom else "./channel/item")
     if not items:
-        raise ValueError("Expected nonempty RSS channel")
+        raise ValueError("Expected nonempty feed")
     rows = {}
     rejected = 0
     for item in items:
         try:
-            title = clean(item.findtext("title"))
+            title = clean(item.findtext(ns+"title"))
             link = (item.findtext("link") or "").strip()
+            if atom:
+                link = next((x.get("href","").strip() for x in item.findall(ns+"link")
+                             if x.get("rel","alternate")=="alternate"), "")
             parts = urlsplit(link)
             if (not title or parts.scheme != "https" or not parts.hostname or parts.username is not None
                     or parts.port is not None or any(c.isspace() for c in link)):
                 raise ValueError("Incomplete item")
-            dt = parsedate_to_datetime(item.findtext("pubDate") or "")
+            if atom:
+                raw = item.findtext(ns+"updated") or item.findtext(ns+"published") or ""
+                dt = datetime.fromisoformat(raw.replace("Z","+00:00"))
+            else:
+                dt = parsedate_to_datetime(item.findtext("pubDate") or "")
             if dt.tzinfo is None:
                 raise ValueError("Missing time zone")
             stamp = dt.astimezone(timezone.utc).isoformat(timespec="seconds")
-            guid = (item.findtext("guid") or "").strip() or link
+            guid = (item.findtext(ns+"id" if atom else "guid") or "").strip() or link
             tags = " | ".join(clean(x.text) for x in item.findall("category") if clean(x.text))
+            if atom:
+                tags = " | ".join(clean(x.get("term")) for x in item.findall(ns+"category"))
             # Broad feeds need a review hint. Keep all items to avoid silent losses.
             hint = key in ("openai-news", "techcrunch") or bool(AI.search(title + " " + tags))
             rows[guid, stamp] = (title, link, tags, int(hint))
@@ -109,8 +136,8 @@ def collect(db, key, fetch=download):
         return True
     start = now()
     try:
-        if key not in PILOT or access != "rss" or url != PILOT[key]:
-            raise ValueError("Endpoint differs from reviewed RSS registry")
+        if key not in FEEDS or access != ("atom" if key == "uk-dsit" else "rss") or url != FEEDS[key]:
+            raise ValueError("Endpoint differs from reviewed feed registry")
         rows, total, bad = parse(fetch(url), key)
         added = changed = 0
         seen = now()
@@ -142,11 +169,13 @@ def collect(db, key, fetch=download):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path)
-    parser.add_argument("--feed", choices=PILOT)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--feed", choices=FEEDS)
+    group.add_argument("--expanded-only", action="store_true")
     args = parser.parse_args()
     with closing(sqlite3.connect(args.database.resolve().as_uri() + "?mode=rw", uri=True)) as db:
         setup(db)
-        results = [collect(db, key) for key in ([args.feed] if args.feed else PILOT)]
+        results = [collect(db, key) for key in ([args.feed] if args.feed else EXPANDED if args.expanded_only else FEEDS)]
     return 0 if all(results) else 1
 
 

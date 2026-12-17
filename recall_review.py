@@ -8,6 +8,12 @@ from contextlib import closing
 from pathlib import Path
 
 from semantic_review import normalized, vectors
+from process_feeds import CONTEXT, INCIDENT
+
+BROAD = {"bleeping","hackernews","cisa","nist-news","uk-dsit","ms-ai"}
+AI_NAMES = re.compile(r"\b(?:gpt|llama|deepseek|gemma|qwen|grok|nemotron|deepmind|hugging face|"
+                      r"prompt injection|model context protocol|mcp servers?|ai agents?|chatbots?|"
+                      r"generative models?|neural networks?|agentic|chatgpt|genai|perplexity)\b",re.I)
 
 SIGNALS = [
     "A hacker exposed user records or compromised an AI service in a data breach",
@@ -39,6 +45,19 @@ def decide(row, sec, model, *, fallback=True):
     topic = row['topic'] or 'other'
     if row['status'] == 'invalid':
         return 'check', topic, 'metadata validation failed'
+    key = row['feed_key']
+    if key in BROAD:
+        text = title + ' ' + row['tags']
+        if not (CONTEXT.search(text) or AI_NAMES.search(text)):
+            return 'background',topic,'broad feed, no explicit AI link, retained for audit'
+        if INCIDENT.search(title) or SECURITY.search(title) or key in ('bleeping','hackernews','cisa'):
+            return 'priority','security','AI signal in security coverage, confirm incident'
+        if key in ('nist-news','uk-dsit'):
+            return 'policy','legislation','government AI activity, verify status'
+        return 'secondary','models','AI research, check impact'
+    if key=='securityweek':
+        return ('priority' if SECURITY.search(title) or INCIDENT.search(title) else 'secondary',
+                'security','AI security coverage, verify affected system')
     if row['feed_key']=='us-bills':
         if topic=='legislation' or POLICY.search(title):
             return 'policy','legislation','possible AI measure, keep every version'
@@ -63,6 +82,9 @@ def decide(row, sec, model, *, fallback=True):
             sec>=.32 or model>=.34 or re.search(r'\b(cyber\w*|security|threats?|misuse|'
             r'protections?|dangerous|harmful|influence|surveillance|data loss)\b',title)):
         return 'secondary','security' if sec>=model else 'models','borderline topic or semantic match'
+    if key in ('deepmind','google-ai','nvidia','aws','hf-blog') and (
+            AI_NAMES.search(title) or re.search(r'\b(?:gemini|models?|llms?|claude|reasoning|transformers?|diffusion)\b',title)):
+        return 'secondary','models','model signal in AI publisher feed'
     return 'background',topic,'retained for search and sampling'
 
 
@@ -84,6 +106,12 @@ CREATE VIEW IF NOT EXISTS recall_queue AS
 """
 
 
+def retain(decision,previous):
+    if previous and decision[0]=='background':
+        return 'secondary',previous,'previous review lead retained after rescoring'
+    return decision
+
+
 def rebuild(db, folder):
     db.row_factory = sqlite3.Row
     rows = list(db.execute("""SELECT i.*,a.status,r.score,r.topic FROM feed_items i
@@ -96,13 +124,15 @@ def rebuild(db, folder):
     sim = matrix[len(SIGNALS):] @ matrix[:len(SIGNALS)].T
     db.executescript(DDL)
     with db:
+        previous=dict(db.execute("""SELECT item,suggested_topic FROM recall_decisions
+            WHERE lane IN ('priority','secondary')"""))
         db.execute('DELETE FROM recall_decisions')
         for r, values in zip(rows,sim):
             key = r['feed_key'],r['guid'],r['published_at']
             item = hashlib.sha256('\n'.join(key).encode()).hexdigest()[:16]
             sec,model = float(max(values[:4])),float(max(values[4:]))
             db.execute('INSERT INTO recall_decisions VALUES (?,?,?,?,?,?,?,?,?)',
-                       (item,*key,*decide(r,sec,model),sec,model))
+                       (item,*key,*retain(decide(r,sec,model),previous.get(item)),sec,model))
         if db.execute('PRAGMA foreign_key_check').fetchone() or db.execute('SELECT count(*) FROM recall_queue').fetchone()[0]!=len(rows):
             raise ValueError('Incomplete review coverage')
 

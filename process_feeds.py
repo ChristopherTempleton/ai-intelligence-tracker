@@ -13,6 +13,20 @@ from urllib.parse import urlsplit, parse_qsl, urlencode
 HOSTS = {"openai-news": {"openai.com"}, "us-bills": {"www.govinfo.gov"},
          "ms-security": {"www.microsoft.com", "techcommunity.microsoft.com"},
          "techcrunch": {"techcrunch.com"}}
+HOSTS.update({
+    "google-ai": {"blog.google"},
+    "hf-blog": {"huggingface.co"},
+    "bleeping": {"www.bleepingcomputer.com"},
+    "uk-dsit": {"www.gov.uk"},
+    "cisa": {"www.cisa.gov"},
+    "securityweek": {"www.securityweek.com"},
+    "deepmind": {"deepmind.google"},
+    "nvidia": {"blogs.nvidia.com"},
+    "aws": {"aws.amazon.com"},
+    "ms-ai": {"www.microsoft.com"},
+    "hackernews": {"thehackernews.com"},
+    "nist-news": {"www.nist.gov"},
+})
 BILL = re.compile(r"BILLS-(\d+[a-z]+\d+)([a-z]+)", re.I)
 INCIDENT = re.compile(r"\b(breach(?:es)?|hack(?:ed|ing|s)?|leak(?:ed|s)?|security incident|data exposure|"
                       r"attack(?:s|ers)?|malicious|compromise[d]?|threat actors?|espionage|ransomware|"
@@ -59,6 +73,8 @@ def validate(r):
 def classify(r):
     title, key = re.sub("[‑–‐]", "-", r["title"]), r["feed_key"]
     ai = CONTEXT.search(title+" "+r["tags"])
+    if key in ("nist-news","uk-dsit") and ai and not INCIDENT.search(title):
+        return "legislation", "policy", "government AI activity, confirm legal status"
     if key == "us-bills":
         if ai:
             return "legislation", "policy", "bill metadata contains " + ai[0]

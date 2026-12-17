@@ -16,6 +16,8 @@ a{color:#c2dfba;text-underline-offset:4px}article .line{justify-content:space-be
 <p>Review the source before deciding. Scores indicate reading order, not factual confidence. Decisions stay in this page until you export them. Nothing publishes here.</p>
 <nav id="bands"></nav>
 <div class="line"><input id="query" type="search" aria-label="Search" placeholder="Search titles or sources">
+<select id="period" aria-label="Period"><option>All dates</option><option>Latest 30 days</option></select>
+<select id="source" aria-label="Source"><option value="">All sources</option></select>
 <select id="topic" aria-label="Focus"><option value="">All topics</option><option>incident</option><option>release</option><option>context</option></select>
 <select id="decision" aria-label="Decision"></select>
 <select id="order" aria-label="Order"><option>Highest score</option><option>Newest first</option></select></div>
@@ -23,9 +25,12 @@ a{color:#c2dfba;text-underline-offset:4px}article .line{justify-content:space-be
 <footer><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></footer>
 <script>
 const rows=/*DATA*/[], $=id=>document.getElementById(id), choices=['Unreviewed','Shortlist','Follow up','Set aside']
+const latest=rows.reduce((last,r)=>r.published_at>last?r.published_at:last,'')
+const cutoff=latest?new Date(Date.parse(latest)-29*86400000).toISOString().slice(0,10):''
 let notes={},band='Read first',page=0
 function el(tag,text,parent){const o=document.createElement(tag);o.textContent=text;parent.append(o);return o}
 function options(o,items){items.forEach(s=>el('option',s,o))}
+options($('source'),[...new Set(rows.map(r=>r.feed_key))].sort())
 options($('decision'),['All decisions',...choices])
 for(const name of ['Read first','Check next','Keep for review','All']){
  const button=el('button',name+' · '+rows.filter(r=>name==='All'||r.band===name).length,$('bands'))
@@ -34,12 +39,12 @@ for(const name of ['Read first','Check next','Keep for review','All']){
 function reset(){page=0;render()}
 function render(){
  for(const b of $('bands').children)b.setAttribute('aria-pressed',b.dataset.name===band)
- const data=rows.filter(r=>(band==='All'||r.band===band)&&(!$('topic').value||r.focus===$('topic').value)&&
+ const data=rows.filter(r=>(!$('period').selectedIndex||r.published_at>=cutoff)&&(!$('source').value||r.feed_key===$('source').value)&&(band==='All'||r.band===band)&&(!$('topic').value||r.focus===$('topic').value)&&
  (!$('decision').selectedIndex||(notes[r.item]||choices[0])===$('decision').value)&&
  (r.title+' '+r.feed_key).toLowerCase().includes($('query').value.trim().toLowerCase()))
  if($('order').selectedIndex)data.sort((a,b)=>b.published_at.localeCompare(a.published_at))
  page=Math.min(page,Math.max(0,Math.ceil(data.length/12)-1))
- $('status').textContent=data.length+' matching · '+Object.keys(notes).length+' of '+rows.length+' reviewed'
+ $('status').textContent=data.length+' matching · '+Object.keys(notes).length+' of '+rows.length+' reviewed'+($('period').selectedIndex?' · '+cutoff+' to '+latest.slice(0,10):'')
  $('list').replaceChildren()
  for(const r of data.slice(page*12,page*12+12)){
  const a=el('article','',$('list')),top=el('div','',a);top.className='line'
@@ -56,7 +61,7 @@ function render(){
  $('prev').disabled=!page;$('next').disabled=(page+1)*12>=data.length
  $('page').textContent=data.length?'Page '+(page+1)+' of '+Math.ceil(data.length/12):'Try a different filter'
 }
-for(const id of ['query','topic','decision','order'])$(id).oninput=reset
+for(const id of ['query','period','source','topic','decision','order'])$(id).oninput=reset
 for(const id of ['prev','next'])$(id).onclick=()=>{page+=id==='next'?1:-1;render();$('bands').scrollIntoView()}
 $('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:'application/json'}));a.download='review-decisions.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 $('load').onclick=()=>$('file').click()

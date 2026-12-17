@@ -1,3 +1,7 @@
+# Expanded collection
+
+Phase 2.5.4 supersedes the four-feed defaults below. See [coverage and current commands](COVERAGE.md). Running collect_feeds.py without a filter now checks 16 configured feeds. Refresh the registry first.
+
 # Four-feed RSS pilot
 
 The collector reads the registered OpenAI News, Microsoft Security Blog, GovInfo Congressional Bills and TechCrunch AI RSS feeds. It writes only to local staging and run history. The public archive and Pages deployment stay separate.
