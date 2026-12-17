@@ -49,3 +49,18 @@ SELECT * FROM dashboard_records ORDER BY date DESC, id;
 Apply schema.sql once on an empty database. Enable `PRAGMA foreign_keys = ON` on every connection before a transaction. Keep the database outside the public site. A SQL view selects what to export but does not protect a publicly shared database file.
 
 The importer must validate URLs, match their hosts, normalize equivalent links and reuse existing documents. Exact URL uniqueness catches repeated strings. Identifying different reports about the same event needs separate matching and review. Feed settings, collection history and automated publishing are later work.
+
+## Phase 2.2 · Rebuild the local database
+
+Run these commands from the folder containing the scripts with Python 3.9+ and SQLite 3.37+. The example keeps the database one level outside that folder.
+
+```sh
+python3 import_archive.py ../ai-tracker.sqlite3
+python3 -m unittest discover -v
+```
+
+The importer reads the curated archive.js without executing JavaScript. To use a plain JSON array, append `--archive AI-Archive.json` to the import command. Only use reviewed records here because new events receive a publication selection. The script does not deploy or modify the website.
+
+The initial snapshot contains 40 events across 14 hosts. Repeating an identical import leaves the data unchanged. A changed or unpublished ID stops the batch and rolls back its data writes. Existing rows absent from the input are retained. The importer keeps original URLs including page anchors, matches exact URLs and leaves unavailable publication and occurrence dates NULL. Future collectors will need additional URL normalization and event matching.
+
+Open ai-tracker.sqlite3 in a SQLite client and run queries.sql to explore the data. The archive is a curated sample. Counts measure its coverage and do not estimate how often incidents actually occur.
