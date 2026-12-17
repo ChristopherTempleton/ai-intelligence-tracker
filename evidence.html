@@ -1,0 +1,110 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event evidence · AI Intelligence Tracker</title>
+<style>
+*{box-sizing:border-box}body{background:#111915;color:#e7e1cf;max-width:1060px;margin:auto;padding:4vw;font:15px/1.6 system-ui}
+header,footer,.line,nav{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header,footer{justify-content:space-between}header{border-bottom:1px solid #7a6949;padding-bottom:16px}
+small,b{font:12px/1.5 monospace;color:#dfbb7c;letter-spacing:.09em;text-transform:uppercase}
+h1,h2{font:normal clamp(36px,6vw,60px)/1.12 Georgia;margin:30px 0 10px}h2{font-size:24px;margin:10px 0}p{color:#b5c3b8;margin:8px 0 16px}
+button,select,input{color:inherit;background:#1b2720;border:1px solid #47594a;border-radius:5px;padding:10px;font:inherit;max-width:100%}
+button,select{cursor:pointer}button:hover,button[aria-pressed=true]{color:#142119;background:#b9d7b7}button:disabled{opacity:.4}
+nav{margin:24px 0 12px}input{flex:1;min-width:150px}article{background:#18231d;border:1px solid #344739;border-left:3px solid #b99960;padding:20px;margin-bottom:15px;border-radius:4px}
+a{color:#c2dfba;text-underline-offset:4px}article .line{justify-content:space-between}article p{font-size:14px}footer{margin:18px 0}#status{color:#e3bd80}
+</style>
+<header><small>Christopher Templeton &nbsp; / &nbsp; AI Intelligence Tracker</small><div class="line">
+<button id="save">Export review</button><button id="load">Import review</button><input hidden type="file" id="file" accept=".json"></div></header>
+<h1>Event evidence</h1>
+<p>Compare what each source actually claims. Multiple publishers may cite the same statement. Check the original evidence, dates and model versions before marking a claim corroborated. Export decisions before closing.</p>
+<nav id="tabs"></nav>
+<div class="line"><input type="search" id="search" aria-label="Search" placeholder="Search titles, organizations or channels">
+<select id="scope" aria-label="Scope"><option>All reports</option><option>Reading desk or policy</option></select>
+<select id="filter" aria-label="Review filter"><option>All decisions</option><option>Unreviewed</option><option>Reviewed</option></select></div>
+<p role="status" id="status"></p><section id="list"></section>
+<footer><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></footer>
+<script>
+const data=/*DATA*/{}, $=id=>document.getElementById(id)
+const docs=new Map(),groups=new Map(),pairs=[]
+for(const r of data.event_evidence){
+ docs.set(r.item,r)
+ if(!groups.has(r.cluster_id))groups.set(r.cluster_id,{key:r.cluster_id,rows:[],links:[],latest:r.latest})
+ groups.get(r.cluster_id).rows.push(r)
+}
+for(const p of data.candidate_pairs){
+ const rows=[docs.get(p.item_a),docs.get(p.item_b)]
+ if(p.disposition==='grouped')groups.get(rows[0].cluster_id).links.push(p)
+ else pairs.push({key:[p.item_a,p.item_b].sort().join('-'),rows,links:[p],latest:rows[1].published_at,check:true})
+}
+const all=[...groups.values()].sort((a,b)=>b.latest.localeCompare(a.latest))
+const multi=all.filter(g=>g.rows.length>1)
+const tabs={'Cross-organization':multi.filter(g=>g.rows[0].organizations>1),'All groups':multi,
+ 'Compare separately':pairs.sort((a,b)=>b.latest.localeCompare(a.latest)),'Single reports':all.filter(g=>g.rows.length===1)}
+const choices=['Unreviewed','Needs follow-up','Same event','Shared source','Independently corroborated','Different events']
+const valid=new Map([...multi,...pairs].map(g=>[g.key,g]))
+let tab=Object.keys(tabs)[0],page=0,notes={},dirty=false
+function el(tag,label,parent){const n=document.createElement(tag);n.textContent=label;parent.append(n);return n}
+function reset(){page=0;render()}
+for(const [name,entries] of Object.entries(tabs)){
+ const b=el('button',name+' · '+entries.length,$('tabs'));b.dataset.name=name;b.onclick=()=>{tab=name;reset()}
+}
+function allowed(g){return choices.filter(c=>c!=='Independently corroborated'||new Set(g.rows.map(r=>r.organization)).size>1)}
+function status(count){
+ $('status').textContent=count+' matching · '+Object.keys(notes).length+' decisions'+(dirty?' · Export to save':'')
+}
+function render(){
+ for(const b of $('tabs').children)b.setAttribute('aria-pressed',b.dataset.name===tab)
+ const q=$('search').value.trim().toLowerCase()
+ const results=tabs[tab].filter(g=>(!$('scope').selectedIndex||g.rows.some(r=>['priority','secondary','policy'].includes(r.lane)))&&
+ (!$('filter').selectedIndex||($('filter').selectedIndex===2)===!!notes[g.key])&&
+ g.rows.some(r=>[r.title,r.feed_key,r.organization,r.evidence].join(' ').toLowerCase().includes(q)))
+ page=Math.min(page,Math.max(0,Math.ceil(results.length/10)-1))
+ status(results.length);$('list').replaceChildren()
+ for(const g of results.slice(page*10,page*10+10)){
+ const a=el('article','',$('list')),first=g.rows[0]
+ const orgs=new Set(g.rows.map(r=>r.organization)).size
+ el('small',(g.check?'Possible link · kept separate':first.evidence)+' / '+g.rows.length+' reports · '+orgs+' organizations',a)
+ el('h2',g.check?'Compare these reports':first.label,a)
+ const ids=g.rows.map(r=>r.item)
+ for(const [i,r] of g.rows.entries()){
+ el('small',(i+1)+' · '+r.organization+' / '+r.feed_key+' / '+r.authority+' / '+r.published_at.slice(0,10)+' / '+r.lane,a)
+ const p=el('p','',a)
+ if(/^https?:\/\//i.test(r.url)){const link=el('a',r.title+' ↗',p);link.href=r.url;link.target='_blank';link.rel='noopener noreferrer'}else p.textContent=r.title
+ }
+ for(const link of g.links)el('div',(ids.indexOf(link.item_a)+1)+' ↔ '+(ids.indexOf(link.item_b)+1)+' · '+link.reason+' · similarity '+link.similarity.toFixed(2),a)
+ if(g.rows.length===1)continue
+ el('p','Similarity measures wording and meaning. It does not measure truth.',a)
+ const line=el('div','',a);line.className='line'
+ const s=el('select','',line);s.setAttribute('aria-label','Review '+g.key)
+ for(const c of allowed(g))el('option',c,s)
+ s.value=notes[g.key]?.decision||choices[0]
+ const note=el('input','',line);note.placeholder='Claim checked, source trail or discrepancy';note.setAttribute('aria-label','Evidence notes '+g.key);note.value=notes[g.key]?.note||''
+ function record(){
+ if(note.value&&!s.selectedIndex)s.selectedIndex=1
+ if(s.selectedIndex)notes[g.key]={decision:s.value,note:note.value,items:ids}
+ else delete notes[g.key]
+ dirty=true;status(results.length)
+ }
+ s.onchange=()=>{record();if($('filter').selectedIndex)render()};note.oninput=record
+ }
+ $('prev').disabled=!page;$('next').disabled=(page+1)*10>=results.length
+ $('page').textContent=results.length?'Page '+(page+1)+' of '+Math.ceil(results.length/10):'No matches'
+}
+for(const id of ['search','scope','filter'])$(id).oninput=reset
+for(const id of ['prev','next'])$(id).onclick=()=>{page+=id==='next'?1:-1;render();$('tabs').scrollIntoView()}
+$('save').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(notes,null,2)],{type:'application/json'}));a.download='event-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);dirty=false;render()}
+$('load').onclick=()=>$('file').click()
+$('file').onchange=async e=>{
+ try{
+ const obj=JSON.parse(await e.target.files[0].text())
+ if(!obj||typeof obj!=='object'||Array.isArray(obj))throw Error()
+ for(const [k,v] of Object.entries(obj)){
+ const g=valid.get(k)
+ if(!g||!allowed(g).slice(1).includes(v.decision)||typeof v.note!=='string'||!Array.isArray(v.items)||
+ v.items.slice().sort().join(',')!==g.rows.map(r=>r.item).sort().join(','))throw Error()
+ }
+ if(Object.keys(notes).length&&!confirm('Replace the current decisions?'))return
+ notes=obj;dirty=false;reset()
+ }catch{$('status').textContent='Review does not match this snapshot. Your current decisions are unchanged.'}
+ finally{e.target.value=''}
+}
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
+render()
+</script></html>
