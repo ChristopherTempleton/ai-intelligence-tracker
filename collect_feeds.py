@@ -1,0 +1,154 @@
+"""Collect four registered RSS feeds as review candidates. Never publish."""
+import argparse
+import html
+import re
+import sqlite3
+import subprocess
+import sys
+from contextlib import closing
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+from xml.etree import ElementTree as ET
+
+# Check the registered endpoints against the reviewed pilot allowlist.
+PILOT = {
+    "openai-news": "https://openai.com/news/rss.xml",
+    "ms-security": "https://www.microsoft.com/en-us/security/blog/feed/",
+    "us-bills": "https://www.govinfo.gov/rss/bills.xml",
+    "techcrunch": "https://techcrunch.com/category/artificial-intelligence/feed/",
+}
+LIMIT = 12 * 1024 * 1024
+AI = re.compile(r"\b(?:ai|artificial intelligence|machine learning|llms?|deepfake[s]?|"
+                r"generative ai|copilot|chatgpt|openai|language models?|foundation models?)\b", re.I)
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def download(url):
+    result = subprocess.run([
+        "curl", "-q", "--proto", "=https", "--fail", "--silent", "--show-error",
+        "--connect-timeout", "10", "--max-time", "35", "--max-filesize", str(LIMIT),
+        "--retry", "1", "--retry-max-time", "45", url
+    ], capture_output=True, timeout=85)
+    if result.returncode:
+        raise ValueError(result.stderr.decode(errors="replace")[:250] or "Download failed")
+    return result.stdout
+
+
+def clean(text):
+    return " ".join(html.unescape(text or "").split())
+
+
+def parse(data, key):
+    if len(data) > LIMIT or b"\x00" in data or re.search(br"<!DOCTYPE|<!ENTITY", data, re.I):
+        raise ValueError("Unsupported XML or response too large")
+    items = ET.fromstring(data).findall("./channel/item")
+    if not items:
+        raise ValueError("Expected nonempty RSS channel")
+    rows = {}
+    rejected = 0
+    for item in items:
+        try:
+            title = clean(item.findtext("title"))
+            link = (item.findtext("link") or "").strip()
+            parts = urlsplit(link)
+            if (not title or parts.scheme != "https" or not parts.hostname or parts.username is not None
+                    or parts.port is not None or any(c.isspace() for c in link)):
+                raise ValueError("Incomplete item")
+            dt = parsedate_to_datetime(item.findtext("pubDate") or "")
+            if dt.tzinfo is None:
+                raise ValueError("Missing time zone")
+            stamp = dt.astimezone(timezone.utc).isoformat(timespec="seconds")
+            guid = (item.findtext("guid") or "").strip() or link
+            tags = " | ".join(clean(x.text) for x in item.findall("category") if clean(x.text))
+            # Broad feeds need a review hint. Keep all items to avoid silent losses.
+            hint = key in ("openai-news", "techcrunch") or bool(AI.search(title + " " + tags))
+            rows[guid, stamp] = (title, link, tags, int(hint))
+        except (ValueError, TypeError, OverflowError):
+            rejected += 1
+    if not rows:
+        raise ValueError(f"No usable items among {len(items)} entries")
+    return rows, len(items), rejected
+
+
+def setup(db):
+    db.execute("PRAGMA foreign_keys=ON")
+    if not db.execute("SELECT 1 FROM sqlite_schema WHERE name='source_registry'").fetchone():
+        raise ValueError("Run register_sources.py first")
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS feed_runs (
+            run_id INTEGER PRIMARY KEY,
+            feed_key TEXT NOT NULL REFERENCES source_registry(key),
+            started_at TEXT NOT NULL, finished_at TEXT NOT NULL,
+            received INTEGER NOT NULL, added INTEGER NOT NULL, updated INTEGER NOT NULL,
+            rejected INTEGER NOT NULL, error TEXT
+        ) STRICT;
+        CREATE TABLE IF NOT EXISTS feed_items (
+            feed_key TEXT NOT NULL REFERENCES source_registry(key),
+            guid TEXT NOT NULL, published_at TEXT NOT NULL,
+            title TEXT NOT NULL, url TEXT NOT NULL, tags TEXT NOT NULL,
+            ai_hint INTEGER NOT NULL CHECK(ai_hint IN (0,1)),
+            first_seen TEXT NOT NULL, last_changed TEXT NOT NULL,
+            PRIMARY KEY(feed_key, guid, published_at)
+        ) STRICT;
+        CREATE INDEX IF NOT EXISTS feed_review ON feed_items(ai_hint, published_at DESC);
+    """)
+
+
+def collect(db, key, fetch=download):
+    source = db.execute("SELECT url, active, access FROM source_registry WHERE key=?", (key,)).fetchone()
+    if not source:
+        raise ValueError(f"Unregistered feed {key}")
+    url, active, access = source
+    if not active:
+        print(key, "inactive, skipped")
+        return True
+    start = now()
+    try:
+        if key not in PILOT or access != "rss" or url != PILOT[key]:
+            raise ValueError("Endpoint differs from reviewed RSS registry")
+        rows, total, bad = parse(fetch(url), key)
+        added = changed = 0
+        seen = now()
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            for (guid, stamp), fields in rows.items():
+                identity = (key, guid, stamp)
+                old = db.execute("""SELECT title,url,tags,ai_hint FROM feed_items
+                                    WHERE feed_key=? AND guid=? AND published_at=?""", identity).fetchone()
+                if old is None:
+                    db.execute("INSERT INTO feed_items VALUES (?,?,?,?,?,?,?,?,?)",
+                               (*identity, *fields, seen, seen))
+                    added += 1
+                elif tuple(old) != fields:
+                    db.execute("""UPDATE feed_items SET title=?,url=?,tags=?,ai_hint=?,last_changed=?
+                                  WHERE feed_key=? AND guid=? AND published_at=?""", (*fields, seen, *identity))
+                    changed += 1
+            db.execute("INSERT INTO feed_runs VALUES (NULL,?,?,?,?,?,?,?,NULL)",
+                       (key, start, now(), total, added, changed, bad))
+        print(f"{key}: {total} received, {added} new, {changed} updated, {bad} rejected")
+        return bad == 0
+    except (ValueError, ET.ParseError, subprocess.SubprocessError, OSError, sqlite3.IntegrityError) as exc:
+        with db:
+            db.execute("INSERT INTO feed_runs VALUES (NULL,?,?,?,0,0,0,0,?)", (key, start, now(), str(exc)[:300]))
+        print(key, str(exc), file=sys.stderr)
+        return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("database", type=Path)
+    parser.add_argument("--feed", choices=PILOT)
+    args = parser.parse_args()
+    with closing(sqlite3.connect(args.database.resolve().as_uri() + "?mode=rw", uri=True)) as db:
+        setup(db)
+        results = [collect(db, key) for key in ([args.feed] if args.feed else PILOT)]
+    return 0 if all(results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
