@@ -16,6 +16,8 @@ The [development council](COUNCIL.md) documents how changes are proposed, challe
 
 [Storage and recovery](STORAGE.md) explains how to verify a backup and rebuild the local review tools.
 
+[Article retention](RETENTION.md) covers the optional private one-hour cache, cleanup, backup exclusion and recovery tests.
+
 ## What readers will see
 
 The dashboard uses the portfolio’s Private Library theme. A green **Card Catalog** sidebar stays in place as readers move between sections. **Morning Edition** opens first with an editor’s pick and the latest archived headline from each catalog.

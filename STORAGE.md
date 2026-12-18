@@ -1,5 +1,7 @@
 # Phase 2.6.2 · SQLite storage and disaster recovery
 
+[Article retention](RETENTION.md) covers the optional private one-hour cache, cleanup, backup exclusion and recovery tests.
+
 The working database lives inside the run named by runs/latest.json. Each successful pipeline run also writes a verified ZIP into runs/backups/. The separate private GitHub repository holds the off-device recovery copy. Its initial release is the verified 4,002-report snapshot from December 17, 2026, Eastern time. The run identifier uses UTC.
 
 The pipeline runs on demand. It creates local backups automatically. Uploads to the private repository are still manual. Do not assume the latest local run is on GitHub. Compare its identifier with the most recent private release. This stage does not schedule jobs, publish new stories, or provision a hosted SQL server.

@@ -72,3 +72,22 @@ class StoreTests(unittest.TestCase):
         with closing(sqlite3.connect(self.path)) as db:
             db.execute('PRAGMA foreign_keys=ON')
             self.assertRaises(ValueError,store.capture,db,self.key,ARTICLE.text,'fixture')
+
+    def test_deadline_clears_analysis_and_preserves_attempt(self):
+        from unittest.mock import patch
+        from datetime import datetime, timezone
+        with store.sandbox(self.path) as db:
+            limit = int(datetime.now(timezone.utc).timestamp()) + 60
+            deadline = datetime.fromtimestamp(limit,timezone.utc).isoformat()
+            ident = store.capture(db,self.key,ARTICLE.text,'fixture',deadline=limit)
+            store.analyze(db,ident,FakeEngine())
+            with patch.object(store,'now',return_value=deadline):
+                with self.assertRaises(ValueError):
+                    store.analyze(db,ident,FakeEngine())
+                fresh = store.capture(db,self.key,ARTICLE.text,'fixture')
+                self.assertNotEqual(ident,fresh)
+            for name in ('analysis','entities','evidence'):
+                self.assertFalse(db.execute('SELECT * FROM fulltext_'+name).fetchall())
+            self.assertIsNone(db.execute('SELECT body FROM fulltext_content WHERE content_id=?',
+                                         (ident,)).fetchone()[0])
+            self.assertEqual(db.execute('SELECT count(*) FROM fulltext_attempts').fetchone()[0],2)

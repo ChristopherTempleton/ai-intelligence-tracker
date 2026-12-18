@@ -30,11 +30,18 @@ def check_summary(summary):
         raise ValueError('Expected a completed run with record counts')
 
 
+def reject_article_storage(db):
+    if db.execute("""SELECT 1 FROM sqlite_schema WHERE lower(name) GLOB 'fulltext_*'
+                     OR lower(name)='revisions'""").fetchone():
+        raise ValueError('Article storage is excluded from tracker backups')
+
+
 def validate(path, summary):
     check_summary(summary)
     with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro', uri=True)) as db:
         db.execute('PRAGMA trusted_schema=OFF')
         db.execute('PRAGMA query_only=ON')
+        reject_article_storage(db)
         if db.execute('PRAGMA user_version').fetchone()[0] != 1:
             raise ValueError('Unsupported schema version')
         if db.execute('PRAGMA integrity_check').fetchall() != [('ok',)]:
@@ -86,6 +93,7 @@ def backup(database,summary,folder):
         dbpath=work/'tracker.sqlite3'
         with closing(sqlite3.connect(database.resolve().as_uri()+'?mode=ro',uri=True)) as src, \
              closing(sqlite3.connect(dbpath)) as dest:
+            reject_article_storage(src)
             src.backup(dest)
         (work/'summary.json').write_text(json.dumps(summary,indent=2,sort_keys=True)+'\n')
         info={'format':1,'tracker.sqlite3':digest(dbpath),'summary.json':digest(work/'summary.json')}

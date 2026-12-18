@@ -1,6 +1,6 @@
 """Bounded article pilot. Only approved feed items, only in the temporary store."""
 import argparse
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import json
 from pathlib import Path
 import re
@@ -9,6 +9,7 @@ import sys
 import time
 
 from article_clean import clean_article, CleanError, EXTRACTOR_VERSION, govinfo_url
+from article_cache import ArticleCache
 from article_listing import is_listing
 from article_fetch import fetch_article, FetchError
 from direct_pages import LOGS
@@ -26,6 +27,9 @@ class Outcome:
     characters: int = 0
     words: int = 0
     http_status: int | None = None
+    cached: bool = False
+    captured: int | None = None
+    checksum: str | None = None
 
 
 def lookup(db, item):
@@ -93,7 +97,37 @@ def extract(db, item, *, permitted=False, trace=None, before_redirect=None):
     return Outcome(item, channel, 'ok', ident, len(body), len(body.split()), 200)
 
 
-def pilot(db, items, *, permitted=False):
+def cached_extract(db, item, cache, *, permitted=False, refresh=False):
+    """Require explicit retrieval and disk-storage opt-in, even on hits."""
+    store.memory_only(db)
+    if permitted is not True:
+        raise ValueError('Cache requires explicit permission')
+    row = lookup(db, item)
+    channel = row['feed_key']
+    key = (item, row['title'], row['url'], EXTRACTOR_VERSION)
+    if not row['active'] or channel in LOGS or row['status']=='invalid':
+        cache.purge(item)
+        return extract(db, item, permitted=permitted)
+    if refresh:
+        # Never serve an older revision as fresh after an unsuccessful refresh.
+        cache.purge(item)
+    record = cache.get(*key)
+    if record:
+        source = (channel, row['guid'], row['published_at'])
+        ident = store.capture(db, source, record.body, EXTRACTOR_VERSION, deadline=record.expires)
+        return Outcome(item, channel, 'ok', ident, len(record.body), len(record.body.split()),
+                       cached=True, captured=record.captured, checksum=record.checksum)
+    trace = {}
+    result = extract(db, item, permitted=permitted, trace=trace)
+    if result.outcome != 'ok' or trace['warnings']:
+        return result
+    body = db.execute('SELECT body FROM fulltext_content WHERE content_id=?',
+                      (result.content_id,)).fetchone()[0]
+    captured = cache.put(*key, body)
+    return replace(result, captured=captured, checksum=store.digest(row['title'],row['url'],body))
+
+
+def pilot(db, items, *, permitted=False, cache=None, refresh=False):
     """Constrain the pilot to one item per source and preflight IDs before retrieval."""
     store.memory_only(db)
     items = list(items)
@@ -102,6 +136,12 @@ def pilot(db, items, *, permitted=False):
     channels = {lookup(db, item)['feed_key'] for item in items}
     if len(channels) != len(items):
         raise ValueError('Choose only one article per channel')
+    if cache is not None:
+        if permitted is not True:
+            raise ValueError('Cache requires explicit permission')
+        return [cached_extract(db, item, cache, permitted=permitted, refresh=refresh) for item in items]
+    if refresh:
+        raise ValueError('Refresh requires cache')
     return [extract(db, item, permitted=permitted) for item in items]
 
 
@@ -111,14 +151,17 @@ def main():
     parser.add_argument('items', nargs='+', help='16-character IDs from recall_queue')
     parser.add_argument('--fetch-permitted', action='store_true',
                         help='Fetch only articles you have permission to process')
+    parser.add_argument('--cache-dir', type=Path, help='Opt into permitted private storage for one hour')
+    parser.add_argument('--refresh', action='store_true', help='Discard cached versions before fetching')
     args = parser.parse_args()
     try:
         with store.sandbox(args.snapshot) as db:
-            results = pilot(db, args.items, permitted=args.fetch_permitted)
+            cache = ArticleCache(args.cache_dir) if args.cache_dir else None
+            results = pilot(db, args.items, permitted=args.fetch_permitted, cache=cache, refresh=args.refresh)
             for result in results:
                 print(json.dumps(asdict(result), sort_keys=True))
     except (ValueError, OSError, sqlite3.Error):
-        print('Check the snapshot, channel selection and item IDs.', file=sys.stderr)
+        print('Check snapshot, item selection, permissions and private cache. Retry without caching if needed.', file=sys.stderr)
         return 2
     return int(args.fetch_permitted and any(r.outcome != 'ok' for r in results))
 

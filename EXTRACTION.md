@@ -1,5 +1,7 @@
 # Article extraction and cleaning · 2.6.8.2
 
+[Article retention](RETENTION.md) covers the optional private one-hour cache, cleanup, backup exclusion and recovery tests.
+
 The six-hour collector still gathers headlines and metadata. This pilot checks one to five items from distinct channels in a [temporary copy](FULLTEXT.md) of a private SQLite snapshot. No publisher text, cookies or API credentials are needed for the offline tests.
 
 ## Run a check
@@ -29,7 +31,7 @@ The command prints one JSON object per item containing the channel, item, outcom
 2. **Retrieval.** Require HTTPS on the channel's approved host, a public address and a verified certificate. Use the same address for robots and article requests. Allow at most one vetted article redirect as described below. No browser sessions or retries. The pilot stops for a missing or unreadable robots file, a matching prohibition or an applicable crawl-delay or request-rate directive. The limits are 15 seconds for retrieval, 512 KiB for robots and 2 MiB for HTML. Compressed payloads and other formats are skipped.
 3. **Cleaning.** Parse static HTML without running scripts. Remove menus, ads, page furniture and hidden markup. Prefer a distinct article body. Check for paywall and challenge markers, ambiguous listings and excessive link text. Require 60% overlap with significant feed headline words, with a bounded exception for extended feed headlines. Normalize whitespace while preserving paragraph boundaries, numbers and inline qualifiers.
 4. **Quality checks.** Require at least 250 characters, 40 words, 15 distinct significant words and two distinct sections of 65 characters or longer. The cleaned body must fit the one-million-byte limit. These are conservative English-language heuristics. A truncated story can still pass. External styles, interactive pages, legal PDFs and shared release logs need separate handling.
-5. **Storage.** Pass text to the in-memory store, where identical revisions reuse a content ID. Only the outcome and sizes leave the pilot. Treat extracted text as untrusted data. No model evaluates it in this phase.
+5. **Storage.** Pass text to the in-memory store, where identical revisions reuse a content ID. The default pilot reports metadata and sizes only. Treat extracted text as untrusted data. No model evaluates it in this phase.
 
 ## Verification
 

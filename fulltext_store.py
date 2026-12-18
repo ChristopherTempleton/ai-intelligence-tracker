@@ -61,7 +61,18 @@ def skipped(db, key, reason, http_status=None):
           VALUES (?,?,?,?,?,?,?)""", (*key, now(), status, http_status, reason))
 
 
-def capture(db, key, body, extractor):
+def sweep(db):
+    """Expire bodies and derived private text in long-running analysis sessions."""
+    memory_only(db)
+    stamp = now()
+    with db:
+        db.execute("""DELETE FROM fulltext_analysis WHERE content_id IN (
+            SELECT content_id FROM fulltext_content WHERE body IS NOT NULL AND retain_until<=?)""", (stamp,))
+        db.execute("""UPDATE fulltext_content SET body=NULL,purged_at=?
+            WHERE body IS NOT NULL AND retain_until<=?""", (stamp,stamp))
+
+
+def capture(db, key, body, extractor, *, deadline=None):
     """Record already-permitted plain text. The caller must handle permission checks."""
     memory_only(db)
     if not isinstance(body, str) or not body.strip() or '\0' in body or len(body.encode()) > MAX_BYTES:
@@ -73,14 +84,20 @@ def capture(db, key, body, extractor):
     title, url = row
     sha = digest(title,url,body)
     stamp = now()
-    expiry = (datetime.fromisoformat(stamp)+timedelta(hours=1)).isoformat()
+    expires = datetime.fromisoformat(stamp)+timedelta(hours=1)
+    if deadline is not None:
+        expires = min(expires, datetime.fromtimestamp(deadline, timezone.utc))
+    expiry = expires.isoformat()
+    if expiry <= stamp:
+        raise ValueError('Expired article')
+    sweep(db)
     with db:
         existing = db.execute("""SELECT content_id,retain_until FROM fulltext_content
             WHERE (feed_key,guid,published_at,content_hash)=(?,?,?,?) AND body IS NOT NULL""",
             (*key,sha)).fetchone()
         if existing:
             if datetime.fromisoformat(existing[1]) <= datetime.fromisoformat(stamp):
-                raise ValueError('Expired content. Start a fresh sandbox.')
+                raise ValueError('Expired content')
             ident = existing[0]
         else:
             ident = db.execute("""INSERT INTO fulltext_content
@@ -95,6 +112,7 @@ def capture(db, key, body, extractor):
 def analyze(db, content_id, engine):
     """Use an explicitly supplied offline engine. Write all validated results atomically."""
     memory_only(db)
+    sweep(db)
     row = db.execute('SELECT * FROM fulltext_content WHERE content_id=?',(content_id,)).fetchone()
     if not row or not row['body'] or datetime.fromisoformat(row['retain_until']) <= datetime.now(timezone.utc):
         raise ValueError('Content missing or expired')
@@ -103,6 +121,9 @@ def analyze(db, content_id, engine):
     article = AnalysisInput(item_id=str(content_id),title=row['title'],text=row['body'],
                             publisher=row['feed_key'],url=row['url'])
     result = run_analysis(article, engine, allow_network=False)
+    if row['retain_until'] <= now():
+        sweep(db)
+        raise ValueError('Article expired during analysis')
     if result.cost_microusd:
         raise ValueError('Unexpected cost from offline engine')
     with db:
