@@ -8,6 +8,10 @@ A research dashboard by [Christopher Templeton](https://christophertempleton.git
 
 GitHub Pages serves the root of the main branch. The portfolio navigation and green AI tracker cover link here. Select Christopher Templeton in the dashboard to return to the portfolio.
 
+## Local research pipeline
+
+[Phase 2.6.1](PIPELINE.md) combines collection, ranking, clustering and validation in one Python command. It runs on demand on the development branch. The local review files are separate from the public dashboard.
+
 ## What readers will see
 
 The dashboard uses the portfolio’s Private Library theme. A green **Card Catalog** sidebar stays in place as readers move between sections. **Morning Edition** opens first with an editor’s pick and the latest archived headline from each catalog.

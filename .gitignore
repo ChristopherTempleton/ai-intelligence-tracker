@@ -23,3 +23,7 @@ __pycache__/
 *.sqlite*-shm
 *.log
 .DS_Store
+
+# Local pipeline snapshots, generated reports and model weights
+/runs/
+/minilm/
