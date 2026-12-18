@@ -22,7 +22,8 @@ class PipelineTests(unittest.TestCase):
     def run_snapshot(self):
         return pipeline.run(self.runs,self.seed,self.root,[])
 
-    def test_resume_and_failure(self):
+    @patch('pipeline.tracker_storage.backup',return_value='test.zip')
+    def test_resume_and_failure(self,backup):
         sources = []
         def simulate(db,source,model,work,keys,summary):
             sources.append(source)

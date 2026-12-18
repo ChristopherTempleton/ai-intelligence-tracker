@@ -27,3 +27,7 @@ __pycache__/
 # Local pipeline snapshots, generated reports and model weights
 /runs/
 /minilm/
+
+# Recovery archives and restored workspaces
+tracker-*.zip
+/recovered-runs/

@@ -24,6 +24,7 @@ import recall_review
 import register_sources
 import second_review
 import semantic_review
+import tracker_storage
 
 ROOT = Path(__file__).resolve().parent
 SOURCES = {**collect_feeds.FEEDS, **collect_feeds.PAGES}
@@ -199,6 +200,8 @@ def run(folder, seed, model, keys):
                 with closing(sqlite3.connect(work / 'tracker.sqlite3')) as db:
                     execute(db,source,model,work,keys,summary)
                 summary.update(status='success',finished=now(),stage='complete')
+                print('Verifying compressed recovery copy',flush=True)
+                archive = tracker_storage.backup(work / 'tracker.sqlite3',summary,folder/'backups')
                 write_json(work / 'summary.json',summary)
                 final = folder / name
                 work.rename(final)
@@ -209,6 +212,7 @@ def run(folder, seed, model, keys):
                 summary.update(status='failed',finished=now(),error=str(exc),trace=traceback.format_exc())
                 write_json(folder / ('failed-'+name+'.json'),summary)
                 raise
+        print('Backup',archive,flush=True)
         print('Completed', final, flush=True)
         print(json.dumps(summary['counts'],indent=2))
         return final

@@ -1,6 +1,6 @@
 # Phase 2.6.1 · Run the AI tracker
 
-This local pipeline runs once and exits. It has no publisher, scheduler or remote storage. The database, model files and generated reports stay off GitHub. Use macOS or Linux with Python 3.12, SQLite 3.37 or newer and curl. Run the commands from the unpacked project folder.
+This local pipeline runs once and exits. It has no publisher, scheduler or remote storage. The public code repository excludes databases, weights and generated reports. See [storage and recovery](STORAGE.md) for the separate private backup. Use macOS or Linux with Python 3.12, SQLite 3.37 or newer and curl. Run the commands from the unpacked project folder.
 
 ## First use
 
@@ -50,4 +50,4 @@ Each run copies the current SQLite snapshot using SQLite's backup API. It builds
 
 A nonzero exit signals failure. If any selected source fails or rejects entries, collection checks the other selected sources and then stops. No partial snapshot becomes current. Consult failed-*.json in the runs folder, then retry. Early startup or lock errors go to the terminal. A temporary network problem can delay the entire update. A targeted run can deliberately refresh just the working sources. Review the selected source list in summary.json before comparing runs.
 
-Older runs remain on disk and consume space. Local snapshots provide rollback material on this computer only. Keep the folder named in latest.json intact. No long-term backup service or retention policy is configured. Full semantic scoring still uses a pairwise similarity matrix, so memory use grows quadratically with the number of headlines.
+Older runs remain on disk and consume space. Local snapshots provide rollback material on this computer only. Keep the folder named in latest.json intact. The pipeline also verifies a compressed backup under runs/backups before advancing latest.json. Off-device copies are manual. Full semantic scoring still uses a pairwise similarity matrix, so memory use grows quadratically with the number of headlines.
