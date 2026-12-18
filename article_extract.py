@@ -97,7 +97,7 @@ def extract(db, item, *, permitted=False, trace=None, before_redirect=None):
     return Outcome(item, channel, 'ok', ident, len(body), len(body.split()), 200)
 
 
-def cached_extract(db, item, cache, *, permitted=False, refresh=False):
+def cached_extract(db, item, cache, *, permitted=False, refresh=False, trace=None):
     """Require explicit retrieval and disk-storage opt-in, even on hits."""
     store.memory_only(db)
     if permitted is not True:
@@ -107,7 +107,7 @@ def cached_extract(db, item, cache, *, permitted=False, refresh=False):
     key = (item, row['title'], row['url'], EXTRACTOR_VERSION)
     if not row['active'] or channel in LOGS or row['status']=='invalid':
         cache.purge(item)
-        return extract(db, item, permitted=permitted)
+        return extract(db, item, permitted=permitted, trace=trace)
     if refresh:
         # Never serve an older revision as fresh after an unsuccessful refresh.
         cache.purge(item)
@@ -117,7 +117,8 @@ def cached_extract(db, item, cache, *, permitted=False, refresh=False):
         ident = store.capture(db, source, record.body, EXTRACTOR_VERSION, deadline=record.expires)
         return Outcome(item, channel, 'ok', ident, len(record.body), len(record.body.split()),
                        cached=True, captured=record.captured, checksum=record.checksum)
-    trace = {}
+    if trace is None:
+        trace = {}
     result = extract(db, item, permitted=permitted, trace=trace)
     if result.outcome != 'ok' or trace['warnings']:
         return result

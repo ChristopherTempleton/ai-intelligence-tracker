@@ -1,5 +1,7 @@
 # Full-text analysis • 2.6.8.1
 
+[Full-text scoring](SCORING.md) adds a local, opt-in comparison against the existing reading list.
+
 [Article retention](RETENTION.md) covers the optional private one-hour cache, cleanup, backup exclusion and recovery tests.
 
 The goal is to find consequential developments that a headline leaves out. The analysis interface works offline in a temporary SQLite workspace. A separate opt-in pilot retrieves and cleans individual HTML articles. Scheduled collection, the public historical catalog and the private Morning Edition keep their existing behavior. No paid calls, credentials or permanent article storage are required.

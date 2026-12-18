@@ -13,7 +13,7 @@ from article_sample import sample
 import fulltext_store as store
 
 
-def check(db, *, permitted=False):
+def check(db, *, permitted=False, review=None):
     store.memory_only(db)
     last = {}
     stopped = {}
@@ -40,7 +40,9 @@ def check(db, *, permitted=False):
         result = extract(db, r['item'], permitted=permitted, trace=trace,
                          before_redirect=before_redirect)
         info = asdict(result)
-        info.pop('content_id')
+        content_id = info.pop('content_id')
+        if review is not None:
+            info['review'] = review(db, r['item'], content_id, trace['warnings'])
         if trace['stage'] != 'preflight':
             last[host] = time.monotonic()
         destination = trace.get('redirect_host', host)
