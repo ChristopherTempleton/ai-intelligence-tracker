@@ -44,3 +44,9 @@ python -m unittest discover
 ```
 
 Use --expanded-only on the collector to check just the 12 additions, or --feed deepmind for one feed. Inspect feed_runs for errors and rejected entries before assessing coverage. Download failures leave earlier rows intact. Changes in source format or host require review.
+
+### Supplemental official sources
+
+The Meta AI listing also collects https://about.fb.com/feed/ and the NVIDIA Deep Learning channel also collects https://blogs.nvidia.com/feed/. Both broader feeds include company news outside AI. Each article retains its original link and goes through relevance review. The channel freshness date represents the newest record across both endpoints.
+
+If CISA RSS returns HTTP 403, collect the latest 30 publications per OT, IT and VA index from https://github.com/cisagov/CSAF and 30 most recent additions from https://github.com/cisagov/kev-data. These are overlapping windows. The fallback does not cover every general alert. A KEV date marks addition to the catalog, not the date a breach occurred. RSS is attempted again on each run. Keep these records private pending review.
