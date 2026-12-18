@@ -171,6 +171,16 @@ def execute(db, source, model, work, keys, summary):
     picks = edition_preview.save(db, datetime.now(timezone.utc))
     summary['edition'] = picks
     write_json(work/'morning-edition.json', picks)
+    incidents = [dict(r) for r in db.execute('''SELECT i.*,e.cluster_id,e.title,e.url,e.published_at
+        FROM incident_review i JOIN event_evidence e USING(item)
+        ORDER BY i.level,e.published_at DESC,i.item''')]
+    write_json(work/'incident-review.json', incidents)
+    # A lower-confidence supporting headline must not double-count the same event.
+    levels = {}
+    for record in incidents:
+        levels.setdefault(record['cluster_id'],record['level'])
+    summary['incident_counts'] = {level:list(levels.values()).count(level)
+                                  for level in ('critical','verify')}
     stage('8/8  Check source coverage, database and exported files')
     changes(db,work,summary)
     rows = list(coverage_report.report(db))

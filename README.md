@@ -22,6 +22,8 @@ The [development council](COUNCIL.md) documents how changes are proposed, challe
 
 [Independent calibration](CALIBRATION.md) compares rankings at a fixed reading budget.
 
+[Critical incident review](INCIDENTS.md) documents the DOJ regression, source grouping and incident queue.
+
 ## What readers will see
 
 The dashboard uses the portfolio’s Private Library theme. A green **Card Catalog** sidebar stays in place as readers move between sections. **Morning Edition** opens first with an editor’s pick and the latest archived headline from each catalog.

@@ -7,6 +7,7 @@ import sqlite3
 from urllib.parse import urlsplit
 
 import edition
+import critical_incidents
 
 ROOT = Path(__file__).resolve().parent
 LABELS = dict(security='Security & misuse', ediscovery='AI in eDiscovery',
@@ -20,6 +21,7 @@ def save(db, as_of):
             position INTEGER PRIMARY KEY, item TEXT UNIQUE NOT NULL REFERENCES candidate_members(item)
             ON DELETE CASCADE, topic TEXT NOT NULL, reason TEXT NOT NULL,
             evidence_items TEXT NOT NULL, selected_at TEXT NOT NULL) STRICT""")
+        critical_incidents.refresh(db)
         db.execute('DELETE FROM morning_edition')
         db.executemany('INSERT INTO morning_edition VALUES (?,?,?,?,?,?)', [
             (i, p['item'], p['topic'], p['reason'], json.dumps(p['evidence_items']), as_of.isoformat())
@@ -30,6 +32,8 @@ def save(db, as_of):
 def preview(db, as_of, output):
     picks = {p['item']:p for p in edition.select(db,as_of)}
     records = []
+    peers = {r['item']:r for r in db.execute("SELECT item,organization,url FROM event_evidence")}
+
     for r in db.execute("""SELECT e.*, q.prior_status, q.suggested_topic
         FROM event_evidence e JOIN recall_queue q USING(item) ORDER BY published_at DESC"""):
         pick = picks.get(r['item'])
@@ -37,11 +41,17 @@ def preview(db, as_of, output):
         url = r['url']
         if r['prior_status']=='invalid' or urlsplit(url).scheme!='https':
             url = ''
-        records.append(dict(id=r['item'],title=r['title'],date=r['published_at'][:10],
+        alert = critical_incidents.flag(r) if r['prior_status']!='invalid' else None
+        label = {'critical':'Critical incident · Verify', 'verify':'Verify AI link'}.get(
+            alert.level if alert else None)
+        also = [dict(source=peers[i]['organization'],url=peers[i]['url'])
+                for i in (pick['evidence_items'] if pick else [])
+                if urlsplit(peers[i]['url']).scheme=='https']
+        records.append(dict(also=also,id=r['item'],title=r['title'],date=r['published_at'][:10],
             type=LABELS[topic] if pick else r['organization'],
-            topic=LABELS[topic] if pick else '', source=r['organization'], source_url=url,
+            topic=label or (LABELS[topic] if pick else ''), source=r['organization'], source_url=url,
             category=topic if topic in ('models','security','legislation') else 'news',
-            summary=pick['reason'] if pick else 'Collected headline · Unreviewed'))
+            summary=pick['reason'] if pick else (alert.reason if alert else 'Collected headline · Unreviewed')))
     def script_data(x):
         return json.dumps(x,ensure_ascii=True).replace('<',r'\u003c')
     page = (ROOT/'index.html').read_text()

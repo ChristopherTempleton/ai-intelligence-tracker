@@ -85,6 +85,13 @@ function story(record, lead = false) {
   link.setAttribute('aria-label', link.textContent + ' — Source for ' + record.title + ' (opens in a new tab)');
   card.append(meta, element('h2', record.title), element('p', record.summary), link);
   if (!record.source_url) link.replaceWith(element('span', record.source + ' · Link withheld'));
+  for (const peer of record.also || []) {
+    const other = element('a', peer.source + ' ↗');
+    other.href = peer.url;
+    other.target = '_blank';
+    other.rel = 'noopener noreferrer';
+    card.append(' · ', other);
+  }
   return card;
 }
 

@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 import re
 import unicodedata
+import critical_incidents
 from urllib.parse import urlsplit
 
 CAPS = dict(security=3, ediscovery=1, legislation=1, models=1, leadership=1)
@@ -125,7 +126,9 @@ def select(db, as_of):
         for row in group:
             related = [r for r in group if r['organization'] != row['organization']
                        and r['url'] != row['url']]
-            result = classify(row, related)
+            alert = critical_incidents.flag(row) if row['feed_key'] not in CHANGELOG else None
+            urgent = bool(alert and alert.level=='critical')
+            result = ('security', alert.reason, 100) if urgent else classify(row, related)
             if not result:
                 continue
             topic, reason, score = result
@@ -134,15 +137,26 @@ def select(db, as_of):
                     r'ransomware|extortion|espionage|unauthorized access').search(normalize(row['title'])):
                 score += 12
             outlets = {r['organization'] for r in related if r['authority'] == 'reporting'}
-            score += min(len(outlets), 2) * 8
-            ranked.append((score, row['published_at'], row['item'], topic, reason, row, related))
+            shared = 'evidence' in row.keys() and row['evidence']=='Shared reporting'
+            if not shared:
+                score += min(len(outlets), 2) * 8
+            if alert and topic=='security':
+                reason = alert.reason
+                if shared:
+                    reason += '. Both outlets draw on shared reporting'
+                elif related:
+                    reason += '. Check whether the reports share an original source'
+            ranked.append((urgent, score, row['published_at'], row['item'], topic, reason, row, related))
     used, titles, urls, counts, selected = set(), set(), set(), Counter(), []
-    for _, _, item, topic, reason, row, related in sorted(ranked, reverse=True):
+    for urgent, _, _, item, topic, reason, row, related in sorted(ranked, reverse=True):
         title = normalize(row['title'])
         if (row['cluster_id'] in used or title in titles or row['url'] in urls
                 or counts[topic] >= CAPS[topic]):
             continue
+        alert = critical_incidents.flag(row) if topic=='security' else None
         selected.append(dict(item=item, topic=topic, reason=reason,
+                             priority=alert.level if alert else 'standard',
+                             sector=alert.sector if alert else None,
                              evidence_items=[r['item'] for r in related]))
         counts[topic] += 1
         used.add(row['cluster_id'])

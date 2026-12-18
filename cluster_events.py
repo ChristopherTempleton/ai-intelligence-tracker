@@ -7,7 +7,7 @@ import re
 import sqlite3
 from collections import Counter
 from contextlib import closing
-from datetime import date
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from semantic_review import normalized, vectors
@@ -30,11 +30,90 @@ VARIANT=re.compile(r'\b(?:mini|nano|turbo|astra|sol|terra|luna|neon|argon|hydrog
 RETIRE=re.compile(r'\b(?:deprecat\w+|retir\w+|end of life|shutdown|sunset)\b')
 DOC=re.compile(r'\b(?:system card|model card|technical report|safety overview)\b')
 
+# Reversible, exact report-level decisions. Removing an entry and rebuilding
+# restores the automatic comparison. A changed citation requires a new review.
+REVIEWED_PAIRS = {
+    frozenset({
+        ('bleeping', '2026-12-17T01:34:34+00:00',
+         'US Justice Department confirms cyberattack amid AI hacking wave',
+         'https://www.bleepingcomputer.com/news/security/us-justice-department-confirms-cyberattack-amid-ai-hacking-wave/'),
+        ('hackernews', '2026-12-17T08:01:26+00:00',
+         'Hackers Breach U.S. Justice Department Emergency Alert System Using AI-Assisted Attack Tools',
+         'https://thehackernews.com/2026/12/hackers-breach-us-justice-department.html'),
+    }): 'Same DOJ legacy emergency alert system and department statement via Reuters. '
+        'Shared Forbes/ARTEX reporting does not independently confirm AI use.'
+}
+
+_TARGETS = {
+    'DOJ': r'(?:u\.?s\.? |united states )?(?:justice department|department of justice|doj)',
+    'FBI': r'fbi|federal bureau of investigation',
+    'Microsoft': r'microsoft|msft', 'OpenAI': r'openai|open ai',
+    'Google': r'google', 'Anthropic': r'anthropic',
+    'AWS': r'amazon web services|aws', 'HashiCorp': r'hashicorp',
+}
+_ORG = re.compile(r'\b(?:'+'|'.join(f'(?P<{name}>{pattern})' for name,pattern in _TARGETS.items())+r')\b')
+_INCIDENT = re.compile(r'\b(?:breach(?:es|ed)?|hacked|hack|compromis(?:e|ed)|cyber[- ]?attack|ransomware)\b')
+_UNCLEAR = re.compile(r'\b(?:denies|denied|no|not|may|could|possible|alleged|potential|'
+                      r'previous|earlier|old|last (?:year|month|week)|20\d\d incident|charges?|indict\w*|prosecut\w*|'
+                      r'sues?|sentenc\w*|investigat\w*|arrests?|warns?|attempt\w*|prevents?|thwarts?)\b')
+_SYSTEM = re.compile(r'\b(?:emergency alert system|payroll portal|customer database|'
+                     r'email servers?|mail servers?|vpn gateway|source code repository|'
+                     r'identity platform|terraform cloud|hcp terraform)\b')
+_CVE = re.compile(r'\bcve-\d{4}-\d{4,}\b')
+
+
+def _incident(text):
+    if not _INCIDENT.search(text):
+        return None
+    targets=list(_ORG.finditer(text))
+    if not targets:
+        return None
+    org=targets[0]
+    before, after = text[:org.start()], text[org.end():]
+    competing = (re.search(r'\b(?:cyber[- ]?attack|attack|breach|hack) (?:at|on|of|against|targeting) ', after)
+                 or re.match(r"^(?:['’]s)? (?:customers?|users?|clients?|partners?|vendors?)\b", after))
+    object_role = re.search(r'\b(?:breach(?:ed|es)?|hack(?:ed)?|compromis(?:e|ed)|'
+                            r'(?:cyber[- ]?attack|breach) (?:at|on|of)) (?:the )?$', before)
+    # A company can be the reporter of another victim's incident.
+    reported = re.match(r"^ (?:confirms?|discloses?|reports?) (?:an? )?(?:its |own )?",after)
+    claimed = after[reported.end():] if reported else ''
+    self_report = reported and (re.match(r"(?:data |security )?(?:breach|cyber[- ]?attack|hack)\b",claimed)
+                                or _SYSTEM.match(claimed))
+    subject_role = re.match(r"^(?:['’]s)? (?:suffers?|hit by|"
+                            r"(?:(?:was|is|has been) )?(?:breached|hacked|compromised)|"
+                            r"data breach|breach|cyber[- ]?attack)\b", after)
+    victim = len(targets)==1 and not competing and not _UNCLEAR.search(text) and (object_role or subject_role or self_report)
+    return (org.lastgroup if victim else None, set(_SYSTEM.findall(text)), set(_CVE.findall(text)))
+
+
+def _incident_pair(a,b):
+    left,systems,cves=a['incident']
+    right,other,ids=b['incident']
+    if (not left or left!=right or a['authority']!='reporting' or b['authority']!='reporting'
+            or a['owner']==b['owner'] or (a.get('url') and a['url']==b.get('url'))
+            or (systems and other and systems!=other) or (cves and ids and cves!=ids)):
+        return
+    try:
+        times=[datetime.fromisoformat(r['published_at']) for r in (a,b)]
+    except ValueError:
+        return
+    if any(t.utcoffset() is None for t in times) or abs(times[0]-times[1])>timedelta(days=1):
+        return
+    pair=frozenset((r['feed_key'],r['published_at'],r['title'],r.get('url')) for r in (a,b))
+    if pair in REVIEWED_PAIRS:
+        return 'group','Reviewed incident: '+REVIEWED_PAIRS[pair]
+    # A generic asset type (e.g. mail server) alone is not a unique system.
+    named = {'emergency alert system', 'terraform cloud', 'hcp terraform'}
+    if (systems==other and cves==ids and len(systems)<=1 and len(cves)<=1
+            and (cves or systems & named)):
+        return 'group',f'Same victim and incident identifier within 24h: {left}, '+', '.join(sorted(systems|cves))
+    return 'check',f'Possible incident at {left} within 24h, verify affected system and timing'
+
 
 def prepare(r):
     t=re.sub(r'^(claude|openai|gemini|deepseek|grok) api — ','',r['title'].lower())
     n=normalized(t)
-    return dict(r,owner=OWNER[r['feed_key']],embedding_text=t,n=n,
+    return dict(r,owner=OWNER[r['feed_key']],embedding_text=t,n=n,incident=_incident(n),
                 day=date.fromisoformat(r['published_at'][:10]).toordinal(),
                 words=set(re.findall(r'[a-z]{3,}',n))-STOP,
                 versions=set(VERSION.findall(n)),variants=set(VARIANT.findall(n)))
@@ -49,6 +128,8 @@ def compare(a,b,sim,freq):
         return
     if x==y and len(x)>18:
         return 'group','matching title'
+    if a['incident'] and b['incident']:
+        return _incident_pair(a,b)
     va,vb=a['versions'],b['versions']
     shared=va & vb
     if va and vb and not shared:
@@ -102,7 +183,7 @@ def partition(count,edges):
     # Require every pair across two groups to match. Never merge by a chain alone.
     groups={i:{i} for i in range(count)}
     parent=list(range(count))
-    for (i,j),(kind,sim,_) in sorted(edges.items(),key=lambda e:(-e[1][1],e[0])):
+    for (i,j),(kind,sim,_) in sorted(edges.items(),key=lambda e:(not e[1][2].startswith('Reviewed incident:'),-e[1][1],e[0])):
         a,b=parent[i],parent[j]
         if a==b or kind!='group':
             continue
@@ -115,6 +196,9 @@ def partition(count,edges):
 
 
 def evidence(rows):
+    citations = {(r['feed_key'],r['published_at'],r['title'],r.get('url')) for r in rows}
+    if any(pair <= citations for pair in REVIEWED_PAIRS):
+        return 'Shared reporting'
     owners={r['owner'] for r in rows}
     if len(rows)==1:
         return 'Single report'
@@ -176,7 +260,8 @@ def build(db,model):
             if rows[v]['day']-rows[u]['day']>7:
                 break
             sim=float(matrix[i]@matrix[j])
-            if sim<.30 and rows[u]['n']!=rows[v]['n']:
+            if (sim<.30 and rows[u]['n']!=rows[v]['n']
+                    and not (rows[u]['incident'] and rows[v]['incident'])):
                 continue
             found=compare(rows[u],rows[v],sim,freq)
             if found:
