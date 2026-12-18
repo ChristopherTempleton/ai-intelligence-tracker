@@ -2,6 +2,7 @@
 import argparse
 from direct_pages import PAGES, parse_page
 import html
+import source_coverage as coverage_sources
 import re
 import sqlite3
 import subprocess
@@ -44,12 +45,18 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+class AccessDenied(ValueError):
+    pass
+
+
 def download(url):
     result = subprocess.run([
         "curl", "-q", "--proto", "=https", "--fail", "--silent", "--show-error",
         "--connect-timeout", "10", "--max-time", "35", "--max-filesize", str(LIMIT),
         "--retry", "1", "--retry-max-time", "45", url
     ], capture_output=True, timeout=85)
+    if result.returncode == 22 and re.search(rb'\b403\b', result.stderr):
+        raise AccessDenied('HTTP 403')
     if result.returncode:
         raise ValueError(result.stderr.decode(errors="replace")[:250] or "Download failed")
     return result.stdout
@@ -147,7 +154,16 @@ def collect(db, key, fetch=download):
         elif key not in FEEDS or access != ("atom" if key == "uk-dsit" else "rss") or url != FEEDS[key]:
             raise ValueError("Endpoint differs from reviewed feed registry")
         else:
-            rows, total, bad = parse(fetch(url), key)
+            try:
+                data = fetch(url)
+            except AccessDenied:
+                if key != 'cisa':
+                    raise
+                rows, total, bad = coverage_sources.fallback(db, fetch)
+            else:
+                rows, total, bad = parse(data, key)
+        if key in coverage_sources.NEWS:
+            rows, total, bad = coverage_sources.supplement(key, (rows, total, bad), fetch, parse)
         added = changed = 0
         seen = now()
         with db:
