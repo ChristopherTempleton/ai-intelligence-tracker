@@ -118,3 +118,16 @@ header .eyebrow {color: var(--gold)}
   .tools select {flex-basis: 9rem}
   .tools button {padding-inline: 1.2rem}
 }
+#highlights .eyebrow {font-size: .72rem; color: var(--gold); margin-bottom: .48rem}
+#highlights b {font-size: clamp(1.24rem,1.8vw,1.65rem); line-height: 1.19}
+#highlights a {padding: 1.1rem 0}
+.browse,.more {color: var(--gold); font-weight: 600}
+.more {background: #153733; font: inherit; padding: .8rem 1.3rem; margin-bottom: 2rem; border: 1px solid var(--line); cursor: pointer}
+.story,.directory {overflow-wrap: anywhere; min-width: 0}
+@media (max-width: 800px) {
+  [role=tablist] {flex-wrap: wrap}
+  [role=tab] {justify-content: center}
+}
+@media (max-width: 550px) {
+  [role=tab] {flex: 0 0 33.333%; font-size: .9rem; min-height: 42px}
+}

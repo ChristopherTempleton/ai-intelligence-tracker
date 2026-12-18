@@ -77,13 +77,14 @@ function story(record, lead = false) {
   const meta = element('div', '', 'eyebrow');
   const date = element('time', dateFormat.format(new Date(record.date)));
   date.dateTime = record.date;
-  meta.append(date, ' · ', lead ? record.category : record.type);
+  meta.append(date, ' · ', record.topic || (lead ? record.category : record.type));
   const link = element('a', record.source + (record.source_url.includes('arxiv.org/') ? ' · arXiv' : '') + ' ↗');
   link.href = record.source_url;
   link.target = '_blank';
   link.rel = 'noopener noreferrer';
   link.setAttribute('aria-label', link.textContent + ' — Source for ' + record.title + ' (opens in a new tab)');
   card.append(meta, element('h2', record.title), element('p', record.summary), link);
+  if (!record.source_url) link.replaceWith(element('span', record.source + ' · Link withheld'));
   return card;
 }
 
@@ -96,12 +97,12 @@ function catalog(panel, entries) {
   const indexed = entries.map(record => ({
     record,
     text: normalize([record.title, record.summary, record.type, record.source,
-      record.date, dateFormat.format(new Date(record.date))].join(' '))
+      record.category, record.topic, record.date, dateFormat.format(new Date(record.date))].join(' '))
   }));
   const tools = element('div', '', 'tools');
   const search = element('input', '');
   search.type = 'search';
-  search.placeholder = 'Search ' + panel.id;
+  search.placeholder = panel.id === 'all' ? 'Search all records' : 'Search ' + panel.id;
   search.setAttribute('aria-label', search.placeholder);
   const type = element('select', '');
   type.setAttribute('aria-label', 'Filter by type');
@@ -127,14 +128,26 @@ function catalog(panel, entries) {
   tools.append(search, type, order, reset);
   panel.querySelector('.catalog').append(tools, count, list);
 
-  function render() {
+  const more = element('button', 'Show more records', 'more');
+  more.type = 'button';
+  list.after(more);
+  let limit = 30;
+  more.addEventListener('click', () => {
+    const start = limit;
+    limit += 30;
+    render(true);
+    if (list.children[start]) list.children[start].querySelector('a').focus();
+  });
+  function render(extend) {
+    if (extend !== true) limit = 30;
     const query = normalize(search.value);
     const matches = indexed.filter(({record, text}) =>
       (!type.value || record.type.split(' · ').pop() === type.value) &&
       text.includes(query)).map(item => item.record);
     if (order.value === 'asc') matches.reverse();
     count.textContent = matches.length + ' of ' + entries.length + ' records';
-    list.replaceChildren(...matches.map(r => story(r)));
+    more.hidden = matches.length <= limit;
+    list.replaceChildren(...matches.slice(0, limit).map(r => story(r)));
     if (!matches.length) list.append(element('p', 'No matches. Try a different search or reset the filters.'));
   }
   tools.addEventListener('input', render);
@@ -143,14 +156,25 @@ function catalog(panel, entries) {
 
 document.getElementById('range').textContent = records.length + ' records · ' +
   records[records.length - 1].date.slice(0, 4) + '–' + records[0].date.slice(0, 4);
-const featured = records.find(r => r.featured) || records[0];
-document.getElementById('lead').append(story(featured, true));
+// These are reviewed examples. Private previews supply the ranked selection separately.
+const picks = (typeof selection === 'undefined'
+  ? ['SEC-009', 'SEC-006', 'MOD-010', 'LEG-010', 'SEC-008'] : selection)
+  .map(id => records.find(r => r.id === id)).filter(Boolean);
+const lead = document.getElementById('lead');
+if (picks.length) lead.append(story(picks[0], true));
+else lead.append(element('h2', 'No qualifying stories in this edition.'));
+const highlights = document.getElementById('highlights');
+for (const record of picks.slice(1)) {
+  const link = element('a', '');
+  link.href = record.source_url;
+  link.target = '_blank';
+  link.rel = 'noopener noreferrer';
+  link.append(element('span', (record.topic || record.type) + ' · ' + dateFormat.format(new Date(record.date)), 'eyebrow'),
+              element('b', record.title), element('span', record.source + ' ↗'));
+  highlights.append(link);
+}
 panels.slice(1).forEach(panel => {
-  const entries = records.filter(r => r.category === panel.id);
-  const link = document.querySelector('.directory a[href="#' + panel.id + '"]');
-  link.querySelector('b').append(element('small', entries.length));
-  link.querySelector('span').textContent = entries[0].title;
-  catalog(panel, entries);
+  catalog(panel, panel.id === 'all' ? records : records.filter(r => r.category === panel.id));
 });
 orientTabs();
 showPanel();
