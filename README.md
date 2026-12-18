@@ -20,6 +20,8 @@ The [development council](COUNCIL.md) documents how changes are proposed, challe
 
 [Full-text scoring](SCORING.md) explains the experimental article review queue and headline fallback.
 
+[Independent calibration](CALIBRATION.md) compares rankings at a fixed reading budget.
+
 ## What readers will see
 
 The dashboard uses the portfolio’s Private Library theme. A green **Card Catalog** sidebar stays in place as readers move between sections. **Morning Edition** opens first with an editor’s pick and the latest archived headline from each catalog.
