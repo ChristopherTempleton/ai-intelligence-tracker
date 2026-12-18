@@ -6,7 +6,8 @@ EXTRACTOR_VERSION = "html-2.6.8.2"
 
 
 class CleanError(ValueError):
-    def __init__(self, reason):
+    def __init__(self, reason, detail=""):
+        self.detail = detail
         self.reason = reason
         super().__init__(reason)
 
@@ -53,25 +54,25 @@ def _visible(node):
 def clean_article(data: bytes, *, expected_title: str = "") -> str:
     """Return normalized paragraphs separated by blank lines, or a controlled skip reason."""
     if not isinstance(data, bytes) or not data.strip() or b"\x00" in data:
-        raise CleanError("parse")
+        raise CleanError("parse", "Empty or invalid encoding")
     try:
         soup = BeautifulSoup(data, "html.parser", from_encoding="utf-8")
     except (ValueError, AssertionError, UnicodeError, RecursionError) as exc:
-        raise CleanError("parse") from exc
+        raise CleanError("parse", "HTML parser rejected page") from exc
     title = _visible(soup.title) if soup.title else ""
     if (soup.select_one('input[type="password"], [id*="paywall" i], [class*="paywall" i]')
             or any(re.search(r'"isAccessibleForFree"\s*:\s*"?false', s.get_text(), re.I)
                    for s in soup.select('script[type="application/ld+json"]'))):
-        raise CleanError("paywall")
+        raise CleanError("paywall", "Sign-in or access marker")
     for tag in soup.select("head, title, script, style, template, noscript, svg, iframe, canvas"):
         tag.extract()
     for comment in soup.find_all(string=lambda s: isinstance(s, Comment)):
         comment.extract()
     visible = title + " " + _visible(soup)
     if _WALL.search(visible):
-        raise CleanError("paywall")
+        raise CleanError("paywall", "Subscription prompt")
     if _CHALLENGE.search(visible):
-        raise CleanError("unsupported")
+        raise CleanError("unsupported", "Browser challenge marker")
 
     for tag in reversed(soup.find_all(True)):
         attrs = tag.get("id", "") + " " + " ".join(tag.get("class", []))
@@ -90,7 +91,7 @@ def clean_article(data: bytes, *, expected_title: str = "") -> str:
     ancestors = {id(parent) for body in bodies for parent in body.parents}
     bodies = [node for node in bodies if id(node) not in ancestors]
     if len(bodies) > 1:
-        raise CleanError("unsupported")
+        raise CleanError("unsupported", "Multiple possible article bodies")
     articles = soup.select("article, [role=article]")
     if bodies:
         root = bodies[0]
@@ -101,24 +102,24 @@ def clean_article(data: bytes, *, expected_title: str = "") -> str:
             hero = "card-block--hero" in classes and article.find("h1")
             card = "card-block--default" in classes and article.find("a")
             if not (hero or card) or sum(len(_visible(p)) >= 65 for p in article.find_all("p")) >= 2:
-                raise CleanError("unsupported")
+                raise CleanError("unsupported", "Additional story containers")
             if card:
                 article.extract()
     elif len(articles) > 1:
-        raise CleanError("unsupported")
+        raise CleanError("unsupported", "Multiple article regions")
     else:
         root = articles[0] if articles else None
     root = root or soup.select_one('main, [role=main]') or soup.body or soup
     headings = root.find_all("h1") or soup.find_all("h1")
     heading = _visible(headings[0]) if headings else title
     if len(headings) > 1 or (expected_title and not _matches(expected_title, heading)):
-        raise CleanError("unsupported")
+        raise CleanError("unsupported", "Ambiguous or mismatched heading")
     if re.fullmatch(r"(?:log ?in|sign ?in|register|release notes|changelog|page not found|404|search results)", heading, re.I):
-        raise CleanError("unsupported")
+        raise CleanError("unsupported", "Non-article page")
     if not articles and not headings and not title and (root is soup or root is soup.body):
-        raise CleanError("unsupported")
+        raise CleanError("unsupported", "No article structure")
     if sum(len(_visible(a)) for a in root.find_all("a")) > len(_visible(root)) * .35:
-        raise CleanError("unsupported")
+        raise CleanError("unsupported", "High proportion of links")
 
     # Separate structural blocks only. Inline emphasis must not split dates, words or citations.
     for tag in root.find_all(_BLOCKS):
@@ -135,5 +136,5 @@ def clean_article(data: bytes, *, expected_title: str = "") -> str:
     words = text.split()
     if (len(text) < 250 or len(words) < 40 or sum(len(line) >= 65 for line in set(lines)) < 2
             or len(_words(text)) < 15 or text.count("\ufffd") > 2):
-        raise CleanError("parse")
+        raise CleanError("parse", "Insufficient prose or unreliable encoding")
     return text

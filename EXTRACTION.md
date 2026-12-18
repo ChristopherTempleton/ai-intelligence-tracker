@@ -49,4 +49,19 @@ A December 18, 2026 manual pilot used five records in snapshot 20261218T045553Z-
 | NVIDIA | 8abd54d2f7f1d3d3 | Extracted | 4,305 |
 | eDiscovery Today | 2511264f7a4473e3 | HTTP 403, headline retained | — |
 
-The four accepted results passed automated checks. These counts cannot establish completeness or accuracy across each publisher. Phase 2.6.8.3 will test more layouts, inspect sampled passages and measure coverage separately from extraction quality.
+The four accepted results passed automated checks. These counts cannot establish completeness or accuracy across each publisher.
+
+## Phase 2.6.8.3 • Coverage audit
+
+Run from this directory with an existing snapshot and a new private output path outside the repository. Use the extraction environment described above.
+
+```sh
+python article_coverage.py "$SNAPSHOT" ../preflight.jsonl
+python article_coverage.py "$SNAPSHOT" ../coverage.jsonl --fetch-permitted
+```
+
+The first command makes no requests. Use the second only where permitted. Both run against an in-memory copy. The JSONL includes source URLs, titles and diagnostic metadata. Keep it private. No article text is exported. A partial file after interruption must be treated as incomplete.
+
+For each configured channel, select the first, middle and last of up to ten recent distinct pages (ignore URL fragments). Shared logs use individual updates and skip article retrieval. The audit stops before retrieval if any channel has fewer than three samples. It spaces checks per host and pauses a host on 401, 403, 429 or 451 and on missing robots files (404/410).
+
+Count all three ranks for each channel. Report accepted rows over standalone candidates, including deferrals. Separately measure accepted rows over actual article attempts (article, clean or accepted stages). A robots response is never an article response. Review warnings and spot-check passages before using text for evidence. Repeated paragraphs, possible boilerplate, cutoffs and missing prose are heuristics. A page linking to a document may yield text without the document itself. Sample results do not estimate coverage of the entire index.

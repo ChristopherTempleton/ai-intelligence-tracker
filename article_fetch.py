@@ -132,8 +132,11 @@ def _allowed(data, target):
     return saw_agent
 
 
-def fetch_article(feed_key, url, *, permitted=False):
+def fetch_article(feed_key, url, *, permitted=False, trace=None):
     """Return only permitted HTML bytes. Callers must verify publisher rights."""
+    if trace is None:
+        trace = {}
+    trace.update(stage='preflight', note='Permission or URL check')
     if permitted is not True:
         raise FetchError('permission')
     deadline = time.monotonic()+TIMEOUT
@@ -151,16 +154,23 @@ def fetch_article(feed_key, url, *, permitted=False):
                        for k,_ in parse_qsl(u.query,keep_blank_values=True))):
             raise FetchError('permission')
         target = (u.path or '/') + ('?'+u.query if u.query else '')
+        trace.update(stage='dns', note='DNS or public address check')
         address = _resolve(host,deadline)
+        trace.update(stage='robots', note='Robots check unavailable')
         status,mime,data = _request(host,address,'/robots.txt',ROBOTS_BYTES,deadline)
+        if status == 200:
+            trace['note'] = 'Robots file format' if mime != 'text/plain' else 'Robots rules or unsupported directives'
         if status != 200 or mime != 'text/plain' or not _allowed(data,target):
             raise FetchError('permission',status)
         _remaining(deadline)
+        trace.update(stage='article', note='Article transfer failed or unsupported response')
         status,mime,data = _request(host,address,target,MAX_BYTES,deadline)
         if status != 200:
+            trace['note'] = 'Redirect not followed' if 300 <= status < 400 else 'Article HTTP response'
             reason = {401:'permission',402:'paywall',403:'permission',451:'permission'}.get(status,'http')
             raise FetchError(reason,status)
         if mime not in ('text/html','application/xhtml+xml') or len(data)>MAX_BYTES:
+            trace['note'] = 'Unsupported media type or size'
             raise FetchError('unsupported',status)
         if not data.strip() or b'\0' in data:
             raise FetchError('parse',status)

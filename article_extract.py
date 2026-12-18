@@ -38,9 +38,13 @@ def lookup(db, item):
     return row
 
 
-def extract(db, item, *, permitted=False):
+def extract(db, item, *, permitted=False, trace=None):
     """Record one outcome. Source failures leave the searchable headline intact."""
     store.memory_only(db)
+    audit = trace is not None
+    if not audit:
+        trace = {}
+    trace.update(stage='preflight', note='Inactive or not opted in', warnings=[])
     row = lookup(db, item)
     channel = row['feed_key']
     key = (channel, row['guid'], row['published_at'])
@@ -53,17 +57,24 @@ def extract(db, item, *, permitted=False):
         return skip('permission')
     # A changelog item describes just one of many changes on a shared page.
     if channel in LOGS or row['status']=='invalid':
+        trace['note'] = 'Shared changelog' if channel in LOGS else 'Invalid catalog entry'
         return skip('unsupported')
     try:
-        data = fetch_article(channel, row['url'], permitted=True)
+        data = fetch_article(channel, row['url'], permitted=True, trace=trace)
+        trace.update(stage='clean', note='Text validation')
         body = clean_article(data, expected_title=row['title'])
     except FetchError as exc:
         return skip(exc.reason, exc.http_status)
     except CleanError as exc:
+        trace['note'] = exc.detail
         return skip(exc.reason, 200)
     if len(body.encode('utf-8')) > store.MAX_BYTES:
+        trace['note'] = 'Cleaned text exceeds storage limit'
         return skip('unsupported', 200)
     ident = store.capture(db, key, body, EXTRACTOR_VERSION)
+    if audit:
+        from article_quality import assess
+        trace.update(stage='accepted', note='Passed extraction gates', warnings=assess(data, body))
     return Outcome(item, channel, 'ok', ident, len(body), len(body.split()), 200)
 
 
