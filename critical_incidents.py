@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 import re
 import unicodedata
+from agent_watch import candidate, TEST, CONTROL
 
 
 def words(pattern):
@@ -75,22 +76,29 @@ def classify(title):
     text = re.sub('[‐‑–—]', '-', text)
     text = re.sub(r'\b(?:in|during|on) may\b|\bmay (?=\d)', ' ', text)
     text = re.split(r'(?:[,;] | but | with )(?:but )?no (?:money|funds|data|passwords?|disruption|records?)\b',text)[0]
+    if candidate(title) and words(r'did not|didn.t|denies').search(text):
+        return Alert('verify','agent','Check which action or consequence was denied')
+    if AGENT.search(text) and (TEST.search(text) or CONTROL.search(text)):
+        return None
     if EXCLUDE.search(text) or AUTHORIZED.search(text) or '?' in text:
         return None
     sector = next((name for name,p in SECTORS.items() if p.search(text)),None)
     damage = HARM.search(text) and ASSET.search(text)
     unsafe = UNSAFE.search(text)
     agent = AGENT.search(text) or (unsafe and words('utility agent').search(text))
+    if candidate(title) and words('advice|advised|recommended|suggestion').search(text):
+        return Alert('verify','agent','Check who acted on the advice and what was exposed')
     if agent and damage and (unsafe or DESTRUCTIVE.search(text)):
         if (UNCERTAIN.search(text) or DEFENSIVE.search(text)
                 or ('rogue agent' in text and not AI.search(text))):
             return Alert('verify','agent','Check reported agent action and actual consequences')
         return Alert('critical','agent','Reported agent harm. Verify authorization and consequences')
+    fallback = Alert('verify','agent','Check authority, human involvement and actual impact') if candidate(title) else None
     if not sector or not (ATTACK.search(text) or LOSS.search(text)
                           or (damage and (unsafe or DESTRUCTIVE.search(text)))):
-        return None
+        return fallback
     if not (AI.search(text) or AI_SERVICE.search(text)):
-        return None
+        return fallback
     if UNCERTAIN.search(text) or DEFENSIVE.search(text) or not ROLE.search(text):
         return Alert('verify',sector,'Check the incident and the specific role of AI')
     return Alert('critical',sector,'Reported high-impact incident. Verify AI involvement and impact')

@@ -1,6 +1,7 @@
 """Rank both recall queues locally. Editorial decisions stay separate."""
 import argparse
 import csv
+from agent_watch import candidate
 import json
 import re
 import sqlite3
@@ -57,7 +58,11 @@ def classify(row, learned, similarities, *, access_guard=True):
     if row['tags'] in ('Story','Webinar','Webinars','Guides','OpenAI Academy'):
         value -= 14
         evidence.append('likely tutorial or case study')
-    if risk:
+    if candidate(row['title']):
+        topic='incident'
+        evidence.append('possible agent action, check authorization')
+        value=max(78,value)
+    elif risk:
         topic='incident'
         evidence.append('risk wording: '+risk[0])
         value=max(78,value+15)

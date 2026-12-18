@@ -1,6 +1,7 @@
 """Build a recall-first, ungrouped review list after semantic_review.py."""
 import argparse
 import csv
+from agent_watch import candidate
 import hashlib
 import re
 import sqlite3
@@ -54,6 +55,8 @@ def decide(row, sec, model, *, fallback=True):
                      r'claude (?:opus|sonnet|haiku)|deprecat\w*|retir\w*|end of life|generally available)\b',title):
             return 'priority','models','vendor model or lifecycle signal'
         return 'secondary','models' if key in LOGS else 'news','direct vendor update, verify impact'
+    if candidate(row['title']):
+        return 'priority','security','check possible unauthorized agent action'
     if key in BROAD:
         text = title + ' ' + row['tags']
         if not (CONTEXT.search(text) or AI_NAMES.search(text)):

@@ -16,6 +16,7 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
+import agent_watch
 import cluster_events
 import collect_feeds
 import coverage_report
@@ -154,6 +155,12 @@ def execute(db, source, model, work, keys, summary):
     collect_feeds.setup(db)
     db.execute("CREATE TEMP TABLE prior_items AS SELECT * FROM feed_items")
     collect(db, keys, summary)
+    summary['agent_sources'] = agent_watch.refresh(db, set(keys)==set(SOURCES))
+    for name, check in summary['agent_sources'].items():
+        if str(check['result']).startswith('Failed'):
+            print('::warning::'+name+' unavailable. Previous leads retained.',flush=True)
+    write_json(work/'agent-review.json',list(agent_watch.review(db)))
+    summary['agent_lanes']=dict(db.execute('SELECT lane,count(*) FROM agent_leads GROUP BY lane'))
     stage('3/8  Validate and flag duplicates')
     summary['assessment'] = dict(process_feeds.process(db))
     process_feeds.export(db, work / 'queue.csv')
