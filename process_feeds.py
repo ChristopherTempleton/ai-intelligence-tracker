@@ -15,6 +15,10 @@ HOSTS = {"openai-news": {"openai.com"}, "us-bills": {"www.govinfo.gov"},
          "ms-security": {"www.microsoft.com", "techcommunity.microsoft.com"},
          "techcrunch": {"techcrunch.com"}}
 HOSTS.update({
+    "ediscoverytoday": {"ediscoverytoday.com"},
+    "lawnext": {"www.lawnext.com"},
+    "verge": {"www.theverge.com"},
+    "wired": {"www.wired.com"},
     "google-ai": {"blog.google"},
     "hf-blog": {"huggingface.co"},
     "bleeping": {"www.bleepingcomputer.com"},

@@ -71,14 +71,38 @@ class PipelineTests(unittest.TestCase):
         pipeline.collect_feeds.setup(db)
         original=pipeline.collect_feeds.collect
         from test_feeds import rss
-        def collect(conn,key):
-            return original(conn,key,lambda url: b'invalid' if key=='openai-news' else rss())
+        def collect(conn,key,**kwargs):
+            return original(conn,key,lambda url: b'invalid' if key=='openai-news' else rss(),**kwargs)
         summary={}
         with patch.object(pipeline.collect_feeds,'collect',side_effect=collect):
-            with self.assertRaisesRegex(RuntimeError,'openai-news'):
-                pipeline.collect(db,['openai-news','techcrunch'],summary)
+            pipeline.collect(db,['openai-news','techcrunch'],summary)
+            self.assertEqual(summary['failed_sources'],['openai-news'])
+            self.assertEqual(summary['sources']['openai-news']['attempts'],2)
+            self.assertEqual(summary['sources']['techcrunch']['attempts'],1)
+            self.assertEqual(summary['added'],1)
+            with self.assertRaisesRegex(RuntimeError,'All sources failed'):
+                pipeline.collect(db,['openai-news'],{})
         self.assertEqual(summary['sources']['techcrunch']['added'],1)
         self.assertEqual(summary['sources']['openai-news']['status'],'failed')
+
+    def test_retry_recovers(self):
+        db=sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.row_factory=sqlite3.Row
+        db.execute('CREATE TABLE source_registry(key TEXT PRIMARY KEY, url TEXT, active INTEGER, access TEXT)')
+        db.execute("INSERT INTO source_registry VALUES ('techcrunch',?,1,'rss')",(pipeline.SOURCES['techcrunch'],))
+        pipeline.collect_feeds.setup(db)
+        original=pipeline.collect_feeds.collect
+        from test_feeds import rss
+        inputs=iter([b'invalid',rss()])
+        def collect(conn,key,**kwargs):
+            return original(conn,key,lambda url: next(inputs),**kwargs)
+        summary={}
+        with patch.object(pipeline.collect_feeds,'collect',side_effect=collect):
+            pipeline.collect(db,['techcrunch'],summary)
+        self.assertEqual(summary['failed_sources'],[])
+        self.assertEqual(summary['added'],1)
+        self.assertEqual(summary['sources']['techcrunch']['attempts'],2)
 
     def test_offline_no_requests(self):
         with patch.object(pipeline.collect_feeds,'collect') as fetch:

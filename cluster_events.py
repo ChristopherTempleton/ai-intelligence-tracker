@@ -13,6 +13,8 @@ from pathlib import Path
 from semantic_review import normalized, vectors
 
 FAMILIES={
+    'eDiscovery Today':('ediscoverytoday',), 'LawNext':('lawnext',),
+    'The Verge':('verge',), 'WIRED':('wired',),
     'Google':('google-ai','deepmind','gemini'), 'Microsoft':('ms-ai','ms-security'),
     'OpenAI':('openai-news','openai-api'), 'Anthropic':('claude','anthropic'),
     'Hugging Face':('hf-blog',), 'NVIDIA':('nvidia',), 'Meta':('meta',),

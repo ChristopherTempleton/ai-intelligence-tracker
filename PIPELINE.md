@@ -48,6 +48,10 @@ Each run copies the current SQLite snapshot using SQLite's backup API. It builds
 - Events.html, event_evidence.csv and candidate_pairs.csv contain the evidence view.
 - queue.csv, ranked.csv, shortlist.csv, pairs.csv and recall exports expose intermediate results.
 
-A nonzero exit signals failure. If any selected source fails or rejects entries, collection checks the other selected sources and then stops. No partial snapshot becomes current. Consult failed-*.json in the runs folder, then retry. Early startup or lock errors go to the terminal. A temporary network problem can delay the entire update. A targeted run can deliberately refresh just the working sources. Review the selected source list in summary.json before comparing runs.
+The pipeline retries failed channels once after trying every other channel. A malformed response rejects the entire source batch before writing. Successful sources can advance independently. The database retains earlier reports from failed channels. See failed_sources, attempts and sources in summary.json. All sources failing, invalid totals or an integrity failure still stop promotion.
 
-Older runs remain on disk and consume space. Local snapshots provide rollback material on this computer only. Keep the folder named in latest.json intact. The pipeline also verifies a compressed backup under runs/backups before advancing latest.json. Off-device copies are manual. Full semantic scoring still uses a pairwise similarity matrix, so memory use grows quadratically with the number of headlines.
+## Morning Edition
+
+The morning_edition table and morning-edition.json hold proposed stories from the most recent 14 days. The selector uses the entire validated event index independently of the high-recall reading list. It allows at most three AI security or misuse stories and one each for major eDiscovery, model, legislative and CEO developments. Slots may stay empty. Independent newsroom coverage of attributed remarks is a proxy for discussion. Verify the original statements, significance and any incident allegations before publication.
+
+Generate an offline review copy with `python3 edition_preview.py path/to/tracker.sqlite3 /path/outside/repo/review.html`. It includes private headlines. Never upload the output to Pages.

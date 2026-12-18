@@ -21,7 +21,12 @@ PILOT = {
     "us-bills": "https://www.govinfo.gov/rss/bills.xml",
     "techcrunch": "https://techcrunch.com/category/artificial-intelligence/feed/",
 }
+ATOM_FEEDS = {"uk-dsit", "verge"}
 EXPANDED = {
+    "ediscoverytoday": "https://ediscoverytoday.com/feed/",
+    "lawnext": "https://www.lawnext.com/feed",
+    "verge": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+    "wired": "https://www.wired.com/feed/tag/ai/latest/rss",
     "google-ai": "https://blog.google/innovation-and-ai/technology/ai/rss/",
     "hf-blog": "https://huggingface.co/blog/feed.xml",
     "bleeping": "https://www.bleepingcomputer.com/feed/",
@@ -70,7 +75,7 @@ def parse(data, key):
     if len(data) > LIMIT or b"\x00" in data or re.search(br"<!DOCTYPE|<!ENTITY", data, re.I):
         raise ValueError("Unsupported XML or response too large")
     root = ET.fromstring(data)
-    atom = key == "uk-dsit"
+    atom = key in ATOM_FEEDS
     ns = "{http://www.w3.org/2005/Atom}" if atom else ""
     items = root.findall(ns+"entry" if atom else "./channel/item")
     if not items:
@@ -89,7 +94,9 @@ def parse(data, key):
                     or parts.port is not None or any(c.isspace() for c in link)):
                 raise ValueError("Incomplete item")
             if atom:
-                raw = item.findtext(ns+"updated") or item.findtext(ns+"published") or ""
+                # Verge refreshes updated timestamps on edits. Preserve publication identity.
+                fields = ("published","updated") if key == "verge" else ("updated","published")
+                raw = item.findtext(ns+fields[0]) or item.findtext(ns+fields[1]) or ""
                 dt = datetime.fromisoformat(raw.replace("Z","+00:00"))
             else:
                 dt = parsedate_to_datetime(item.findtext("pubDate") or "")
@@ -101,7 +108,7 @@ def parse(data, key):
             if atom:
                 tags = " | ".join(clean(x.get("term")) for x in item.findall(ns+"category"))
             # Broad feeds need a review hint. Keep all items to avoid silent losses.
-            hint = key in ("openai-news", "techcrunch") or bool(AI.search(title + " " + tags))
+            hint = key in ("openai-news", "techcrunch", "verge", "wired") or bool(AI.search(title + " " + tags))
             rows[guid, stamp] = (title, link, tags, int(hint))
         except (ValueError, TypeError, OverflowError):
             rejected += 1
@@ -134,7 +141,7 @@ def setup(db):
     """)
 
 
-def collect(db, key, fetch=download):
+def collect(db, key, fetch=download, *, strict=False):
     source = db.execute("SELECT url, active, access FROM source_registry WHERE key=?", (key,)).fetchone()
     if not source:
         raise ValueError(f"Unregistered feed {key}")
@@ -151,7 +158,7 @@ def collect(db, key, fetch=download):
                 rows, total, bad = parse_page(fetch(url), key)
             except (AttributeError, IndexError, StopIteration, TypeError, RuntimeError) as exc:
                 raise ValueError('Unexpected page layout') from exc
-        elif key not in FEEDS or access != ("atom" if key == "uk-dsit" else "rss") or url != FEEDS[key]:
+        elif key not in FEEDS or access != ("atom" if key in ATOM_FEEDS else "rss") or url != FEEDS[key]:
             raise ValueError("Endpoint differs from reviewed feed registry")
         else:
             try:
@@ -164,6 +171,8 @@ def collect(db, key, fetch=download):
                 rows, total, bad = parse(data, key)
         if key in coverage_sources.NEWS:
             rows, total, bad = coverage_sources.supplement(key, (rows, total, bad), fetch, parse)
+        if strict and bad:
+            raise ValueError(f"Rejected batch with {bad} malformed entries among {total}")
         added = changed = 0
         seen = now()
         with db:

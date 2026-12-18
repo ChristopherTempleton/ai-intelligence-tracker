@@ -19,6 +19,7 @@ from pathlib import Path
 import cluster_events
 import collect_feeds
 import coverage_report
+import edition_preview
 import process_feeds
 import recall_review
 import register_sources
@@ -78,17 +79,25 @@ def snapshot(source, db):
 
 def collect(db, keys, summary):
     summary['sources'] = results = {}
-    for key in keys:
-        before = db.execute('SELECT coalesce(max(run_id),0) FROM feed_runs').fetchone()[0]
-        ok = collect_feeds.collect(db, key)
-        row = db.execute('SELECT * FROM feed_runs WHERE run_id>? AND feed_key=?',
-                         (before,key)).fetchone()
-        results[key] = dict(row, status='ok' if ok else 'failed') if row else {'status':'disabled'}
-    failed = [k for k,r in results.items() if r['status']=='failed']
-    if failed:
-        raise RuntimeError('Collection failed or rejected entries for '+', '.join(failed))
-    if keys and not any(r['status']=='ok' for r in results.values()):
-        raise RuntimeError('No active sources selected')
+    # Retry only failures after giving every other source its first chance.
+    pending = list(keys)
+    for attempt in (1, 2):
+        for key in pending:
+            before = db.execute('SELECT coalesce(max(run_id),0) FROM feed_runs').fetchone()[0]
+            ok = collect_feeds.collect(db, key, strict=True)
+            row = db.execute('SELECT * FROM feed_runs WHERE run_id>? AND feed_key=?',
+                             (before,key)).fetchone()
+            if not row:
+                raise RuntimeError('Missing collection audit row for '+key)
+            if not ok and (row['added'] or row['updated']):
+                raise RuntimeError('Failed batch changed records for '+key)
+            results[key] = dict(row, status='ok' if ok else 'failed', attempts=attempt)
+        pending = [k for k,r in results.items() if r['status']=='failed']
+        if not pending:
+            break
+    summary['failed_sources'] = pending
+    if keys and len(pending)==len(results):
+        raise RuntimeError('All sources failed: '+', '.join(pending))
     for field in ('received','added','updated','rejected'):
         summary[field] = sum(r.get(field,0) for r in results.values())
 
@@ -159,6 +168,9 @@ def execute(db, source, model, work, keys, summary):
     stage('7/8  Cluster events and build evidence view')
     cluster_events.build(db, model)
     cluster_events.export(db, work)
+    picks = edition_preview.save(db, datetime.now(timezone.utc))
+    summary['edition'] = picks
+    write_json(work/'morning-edition.json', picks)
     stage('8/8  Check source coverage, database and exported files')
     changes(db,work,summary)
     rows = list(coverage_report.report(db))

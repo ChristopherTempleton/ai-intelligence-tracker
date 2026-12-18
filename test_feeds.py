@@ -55,6 +55,16 @@ class FeedTests(unittest.TestCase):
         self.assertEqual(len(self.items()), 1)
         self.assertEqual(self.db.execute("SELECT count(*) FROM feed_runs WHERE error IS NOT NULL").fetchone()[0], 1)
 
+    def test_strict_rejection_is_atomic(self):
+        self.assertTrue(collect(self.db, "us-bills", lambda _: rss()))
+        before = [tuple(row) for row in self.items()]
+        mixed = rss(ITEM.replace("Test", "Changed") + ITEM.replace("https:", "file:"))
+        self.assertFalse(collect(self.db, "us-bills", lambda _: mixed, strict=True))
+        self.assertEqual(before, [tuple(row) for row in self.items()])
+        last = self.db.execute("SELECT * FROM feed_runs ORDER BY run_id DESC LIMIT 1").fetchone()
+        self.assertEqual((last["added"],last["updated"]), (0,0))
+        self.assertIn("malformed",last["error"])
+
     def test_mixed_input(self):
         good = ITEM.replace("AI bill", "budget").replace("<guid>bill</guid>", "")
         self.assertFalse(collect(self.db, "us-bills", lambda _: rss(good + ITEM.replace("https:", "file:"))))
