@@ -84,3 +84,13 @@ class EditionTests(unittest.TestCase):
         self.add('Rogue agent wipes customer files')
         self.assertEqual(self.picked()[0]['item'],breach)
         self.assertEqual(len(self.picked()),3)
+
+    def test_publisher_misuse_series(self):
+        valid='https://openai.com/index/disrupting-malicious-uses-of-ai-example'
+        for key,url in [('openai-news',valid),('wire',valid),
+                        ('openai-news',valid.replace('openai.com','openai.com.example.org')),
+                        ('openai-news','https://openai.com/index/other?ref='+valid)]:
+            item=self.add('Operation example '+str(self.n),key=key,authority='vendor')
+            self.db.execute("UPDATE event_evidence SET url=? WHERE item=?",(url,item))
+        pick,=self.picked()
+        self.assertEqual((pick['item'],pick['topic']),('1','security'))

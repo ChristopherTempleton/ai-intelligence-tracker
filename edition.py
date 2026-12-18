@@ -7,6 +7,7 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 import re
 import unicodedata
+from urllib.parse import urlsplit
 
 CAPS = dict(security=3, ediscovery=1, legislation=1, models=1, leadership=1)
 CHANGELOG = {'claude', 'openai-api', 'gemini', 'grok', 'deepseek'}
@@ -71,6 +72,12 @@ def classify(row, related):
     title = normalize(row['title'])
     if row['feed_key'] in CHANGELOG or NOISE.search(title):
         return None
+    # A short case title can omit the publisher's explicit AI misuse series.
+    if row['feed_key'] == 'openai-news' and 'url' in row.keys():
+        link = urlsplit(row['url'])
+        if (link.scheme == 'https' and link.netloc == 'openai.com' and re.match(
+                r'^/(?:index|global-affairs)/disrupting-malicious-uses-of-ai(?:[-/]|$)',link.path)):
+            return 'security', 'Publisher report in the malicious AI use series', 100
     if AI.search(title):
         if DISCOVERY.search(title) and IMPACT.search(title):
             return 'ediscovery', 'AI in discovery practice or litigation', 95
