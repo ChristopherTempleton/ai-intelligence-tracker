@@ -8,6 +8,7 @@ import time
 from urllib.parse import urlsplit
 
 from article_extract import extract
+from article_fetch import FetchError
 from article_sample import sample
 import fulltext_store as store
 
@@ -16,25 +17,38 @@ def check(db, *, permitted=False):
     store.memory_only(db)
     last = {}
     stopped = {}
-    for r in sorted(sample(db),key=lambda row:(row['rank'],row['channel'])):
-        host = urlsplit(r['url']).hostname
+
+    def wait_for_host(host):
         if host in last:
             pause = 2 - (time.monotonic() - last[host])
             if pause > 0:
                 time.sleep(pause)
+
+    def before_redirect(host):
+        if host in stopped:
+            raise FetchError('permission')
+        wait_for_host(host)
+
+    for r in sorted(sample(db),key=lambda row:(row['rank'],row['channel'])):
+        host = urlsplit(r['url']).hostname
         if host in stopped:
             yield dict(r,stage='preflight',outcome='deferred',words=0,characters=0,
                        http_status=None,warnings=[],note=stopped[host])
             continue
+        wait_for_host(host)
         trace = {}
-        result = extract(db, r['item'], permitted=permitted, trace=trace)
+        result = extract(db, r['item'], permitted=permitted, trace=trace,
+                         before_redirect=before_redirect)
         info = asdict(result)
         info.pop('content_id')
         if trace['stage'] != 'preflight':
             last[host] = time.monotonic()
+        destination = trace.get('redirect_host', host)
+        if destination != host:
+            last[destination] = time.monotonic()
         if result.http_status in (401,403,429,451) or (trace['stage']=='robots'
                 and result.http_status in (404,410)):
-            stopped[host] = f"Host paused after {trace['stage']} HTTP {result.http_status}"
+            stopped[destination] = f"Host paused after {trace['stage']} HTTP {result.http_status}"
         yield {**r, **info, **trace}
 
 

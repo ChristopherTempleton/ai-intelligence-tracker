@@ -6,8 +6,10 @@ from pathlib import Path
 import re
 import sqlite3
 import sys
+import time
 
-from article_clean import clean_article, CleanError, EXTRACTOR_VERSION
+from article_clean import clean_article, CleanError, EXTRACTOR_VERSION, govinfo_url
+from article_listing import is_listing
 from article_fetch import fetch_article, FetchError
 from direct_pages import LOGS
 import fulltext_store as store
@@ -38,7 +40,7 @@ def lookup(db, item):
     return row
 
 
-def extract(db, item, *, permitted=False, trace=None):
+def extract(db, item, *, permitted=False, trace=None, before_redirect=None):
     """Record one outcome. Source failures leave the searchable headline intact."""
     store.memory_only(db)
     audit = trace is not None
@@ -60,14 +62,27 @@ def extract(db, item, *, permitted=False, trace=None):
         trace['note'] = 'Shared changelog' if channel in LOGS else 'Invalid catalog entry'
         return skip('unsupported')
     try:
-        data = fetch_article(channel, row['url'], permitted=True, trace=trace)
+        data = fetch_article(channel, row['url'], permitted=True, trace=trace,
+                             before_redirect=before_redirect)
+        bill = None
+        if channel == 'us-bills':
+            trace.update(stage='clean', note='No verified bill text link')
+            bill = govinfo_url(data, row['url'], row['title'])
+            if not bill:
+                return skip('unsupported', 200)
+            trace['linked_bill'] = True
+            time.sleep(2)
+            data = fetch_article(channel, bill, permitted=True, trace=trace)
         trace.update(stage='clean', note='Text validation')
-        body = clean_article(data, expected_title=row['title'])
+        body = clean_article(data, expected_title=row['title'], bill_url=bill)
     except FetchError as exc:
         return skip(exc.reason, exc.http_status)
     except CleanError as exc:
         trace['note'] = exc.detail
         return skip(exc.reason, 200)
+    if is_listing(data, body):
+        trace['note'] = 'Document listing rather than article text'
+        return skip('unsupported', 200)
     if len(body.encode('utf-8')) > store.MAX_BYTES:
         trace['note'] = 'Cleaned text exceeds storage limit'
         return skip('unsupported', 200)

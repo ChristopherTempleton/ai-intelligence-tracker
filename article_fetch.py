@@ -1,4 +1,5 @@
-"""Opt-in single-article reader. No redirects, cookies, proxies or retries."""
+"""Opt-in single-article reader. One vetted article redirect. No cookies, proxies or retries."""
+from dataclasses import dataclass
 import fnmatch
 import http.client
 import ipaddress
@@ -17,6 +18,12 @@ AGENT = 'TempletonResearchBot'
 MAX_BYTES = 2 * 1024 * 1024
 ROBOTS_BYTES = 512 * 1024
 TIMEOUT = 15
+
+
+@dataclass(frozen=True)
+class _Redirect:
+    status: int
+    location: str
 
 
 class FetchError(Exception):
@@ -79,6 +86,10 @@ def _request(host, address, target, limit, deadline):
                     reply.begin()
                     if not 100 <= reply.status <= 599:
                         raise FetchError('http')
+                    if reply.status in (301, 302, 303, 307, 308) and target != '/robots.txt':
+                        locations = reply.headers.get_all('Location', [])
+                        if len(locations) == 1:
+                            return _Redirect(reply.status, locations[0])
                     if reply.status != 200:
                         return reply.status, '', b''
                     if (reply.getheader('Content-Encoding', 'identity').lower() != 'identity'
@@ -132,7 +143,49 @@ def _allowed(data, target):
     return saw_agent
 
 
-def fetch_article(feed_key, url, *, permitted=False, trace=None):
+def _checked_target(feed_key, url):
+    if (not isinstance(url,str) or not url.isascii() or len(url)>8192
+            or re.search(r'[\x00-\x20\x7f\\]|%(?![0-9a-fA-F]{2})',url)):
+        raise FetchError('permission')
+    u = urlsplit(url)
+    host = u.hostname
+    decoded = unquote(u.path,errors='strict')
+    if (u.scheme != 'https' or host not in HOSTS.get(feed_key, ())
+            or u.netloc.lower() not in (host,host+':443')
+            or re.search(r'[\x00-\x1f\x7f\\%]|//|(?:^|/)\.{1,2}(?:/|$)',decoded)
+            or any(re.search('token|secret|signature|password|auth|api.?key|^key$|^sig$',k,re.I)
+                   for k,_ in parse_qsl(u.query,keep_blank_values=True))):
+        raise FetchError('permission')
+    target = (u.path or '/') + ('?'+u.query if u.query else '')
+    return host, target
+
+
+def _destination(feed_key, host, target, location):
+    # Accept only unambiguous absolute HTTPS or root-relative paths.
+    # Drop only simple publisher campaign parameters before validating the URL.
+    if (feed_key == 'deepmind' and host == 'deepmind.google' and location
+            and location.startswith('https://blog.google/innovation-and-ai/')
+            and '?' in location and len(location) <= 8192):
+        path, query = location.split('?', 1)
+        if all(re.fullmatch(r'utm_(source|medium|campaign|content|term)=[A-Za-z0-9._~-]*', part)
+               for part in query.split('&')):
+            location = path
+    if (feed_key == 'us-bills' or not location or location.startswith('//')
+            or not re.fullmatch(r'[A-Za-z0-9._~:/-]+', location)):
+        raise FetchError('permission')
+    if location.startswith('/'):
+        location = 'https://' + host + location
+    key = feed_key
+    if (feed_key == 'deepmind' and host == 'deepmind.google'
+            and location.startswith('https://blog.google/innovation-and-ai/')):
+        key = 'google-ai'
+    new_host, new_target = _checked_target(key, location)
+    if (key == feed_key and host != new_host) or (host, target) == (new_host, new_target):
+        raise FetchError('permission')
+    return new_host, new_target
+
+
+def fetch_article(feed_key, url, *, permitted=False, trace=None, before_redirect=None):
     """Return only permitted HTML bytes. Callers must verify publisher rights."""
     if trace is None:
         trace = {}
@@ -141,30 +194,33 @@ def fetch_article(feed_key, url, *, permitted=False, trace=None):
         raise FetchError('permission')
     deadline = time.monotonic()+TIMEOUT
     try:
-        if (not isinstance(url,str) or not url.isascii() or len(url)>8192
-                or re.search(r'[\x00-\x20\x7f\\]|%(?![0-9a-fA-F]{2})',url)):
-            raise FetchError('permission')
-        u = urlsplit(url)
-        host = u.hostname
-        decoded = unquote(u.path,errors='strict')
-        if (u.scheme != 'https' or host not in HOSTS.get(feed_key, ())
-                or u.netloc.lower() not in (host,host+':443')
-                or re.search(r'[\x00-\x1f\x7f\\%]|//|(?:^|/)\.{1,2}(?:/|$)',decoded)
-                or any(re.search('token|secret|signature|password|auth|api.?key|^key$|^sig$',k,re.I)
-                       for k,_ in parse_qsl(u.query,keep_blank_values=True))):
-            raise FetchError('permission')
-        target = (u.path or '/') + ('?'+u.query if u.query else '')
-        trace.update(stage='dns', note='DNS or public address check')
-        address = _resolve(host,deadline)
-        trace.update(stage='robots', note='Robots check unavailable')
-        status,mime,data = _request(host,address,'/robots.txt',ROBOTS_BYTES,deadline)
-        if status == 200:
-            trace['note'] = 'Robots file format' if mime != 'text/plain' else 'Robots rules or unsupported directives'
-        if status != 200 or mime != 'text/plain' or not _allowed(data,target):
-            raise FetchError('permission',status)
-        _remaining(deadline)
-        trace.update(stage='article', note='Article transfer failed or unsupported response')
-        status,mime,data = _request(host,address,target,MAX_BYTES,deadline)
+        host, target = _checked_target(feed_key, url)
+        for hop in range(2):
+            trace.update(stage='dns', note='DNS or public address check')
+            address = _resolve(host,deadline)
+            trace.update(stage='robots', note='Robots check unavailable')
+            status,mime,data = _request(host,address,'/robots.txt',ROBOTS_BYTES,deadline)
+            if status == 200:
+                trace['note'] = 'Robots file format' if mime != 'text/plain' else 'Robots rules or unsupported directives'
+            if status != 200 or mime != 'text/plain' or not _allowed(data,target):
+                raise FetchError('permission',status)
+            _remaining(deadline)
+            trace.update(stage='article', note='Article transfer failed or unsupported response')
+            reply = _request(host,address,target,MAX_BYTES,deadline)
+            if not isinstance(reply, _Redirect):
+                status, mime, data = reply
+                break
+            trace['note'] = 'Redirect not followed'
+            if hop:
+                raise FetchError('http', reply.status)
+            try:
+                host, target = _destination(feed_key, host, target, reply.location)
+            except (FetchError, ValueError):
+                raise FetchError('permission', reply.status) from None
+            trace.update(redirect_host=host, redirect_status=reply.status)
+            if before_redirect:
+                before_redirect(host)
+            _remaining(deadline)
         if status != 200:
             trace['note'] = 'Redirect not followed' if 300 <= status < 400 else 'Article HTTP response'
             reason = {401:'permission',402:'paywall',403:'permission',451:'permission'}.get(status,'http')

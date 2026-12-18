@@ -37,7 +37,7 @@ def _missing_prose(data, body):
     if len(articles) == 1:
         root = articles[0]
     else:
-        root = soup.select_one("[itemprop=articleBody], .article-body, .entry-content, .post-content, "
+        root = soup.select_one("[itemprop=articleBody], .article-body, .entry-content, .post-content, .post-body #articlebody.articlebody, "
                                ".article-content, .wp-block-post-content, .field--name-body, .text-with-summary")
         root = root or soup.select_one("main, [role=main]")
     if root is None:

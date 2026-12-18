@@ -76,3 +76,23 @@ class ArticleTests(unittest.TestCase):
                 <div class="nist-feedback">decoy</div></div></section>"""
             self.assertEqual(clean_article(html.encode(), expected_title=TITLE),
                              "\n\n".join([TITLE, FIRST, SECOND]))
+
+
+class HeadingRegressionTests(unittest.TestCase):
+    def test_headline_with_extended_feed_clause(self):
+        title = "Court limits record production after discovery sanctions motion"
+        extra = ", citing procedural defects under federal civil rules"
+        page = BODY.replace(TITLE, title).encode()
+        self.assertIn(FIRST, clean_article(page, expected_title=title + extra))
+        with self.assertRaises(CleanError):
+            clean_article(page, expected_title=title + " denied" + extra)
+
+    def test_author_cards_are_not_story_headings(self):
+        story = f'<main>{BODY}<div class="author-overview"><h1>Guest writer</h1></div></main>'
+        self.assertNotIn('Guest writer', clean_article(story.encode(), expected_title=TITLE))
+        with self.assertRaises(CleanError):
+            clean_article(story.replace('author-overview', 'other').encode(), expected_title=TITLE)
+
+    def test_layout_class_is_not_a_table_of_contents(self):
+        page = f'<article><div class="toc-visible:md:grid">{BODY}</div><div class="toc-links">Links</div><p>Keep reading</p><p>View all</p></article>'
+        self.assertEqual(clean_article(page.encode()), '\n\n'.join([TITLE, FIRST, SECOND]))
