@@ -23,7 +23,7 @@ curl -fsSL "$base/onnx/model_quint8_avx2.onnx" -o minilm/model_quint8_avx2.onnx
 .venv/bin/python pipeline.py
 ```
 
-The default checks all 16 feeds and eight direct pages. It refreshes the source registry from sources.csv, checks approved endpoints, validates each record, scores relevance, recovers borderline leads, ranks stories, assembles evidence groups and checks the results. On success it prints the new run directory. Open Review.html for the reading desk and Events.html for event comparisons. Keep exported human decisions separately.
+The default checks all 20 feeds and eight direct pages. It refreshes the source registry from sources.csv, checks approved endpoints, validates each record, scores relevance, recovers borderline leads, ranks stories, assembles evidence groups and checks the results. On success it prints the new run directory. Open Review.html for the reading desk and Events.html for event comparisons. Keep exported human decisions separately.
 
 ## Other runs
 
@@ -55,3 +55,7 @@ The pipeline retries failed channels once after trying every other channel. A ma
 The morning_edition table and morning-edition.json hold proposed stories from the most recent 14 days. The selector uses the entire validated event index independently of the high-recall reading list. It allows at most three AI security or misuse stories and one each for major eDiscovery, model, legislative and CEO developments. Slots may stay empty. Independent newsroom coverage of attributed remarks is a proxy for discussion. Verify the original statements, significance and any incident allegations before publication.
 
 Generate an offline review copy with `python3 edition_preview.py path/to/tracker.sqlite3 /path/outside/repo/review.html`. It includes private headlines. Never upload the output to Pages.
+
+## Full-text experiments
+
+See [full-text architecture](FULLTEXT.md) for the isolated analysis interface. Scheduled runs continue to use headlines and metadata.
