@@ -29,6 +29,7 @@ HOSTS.update({
     "nist-news": {"www.nist.gov"},
 })
 HOSTS.update({k:{urlsplit(url).hostname} for k,url in PAGES.items()})
+HOSTS["meta"].add("about.fb.com")
 BILL = re.compile(r"BILLS-(\d+[a-z]+\d+)([a-z]+)", re.I)
 INCIDENT = re.compile(r"\b(breach(?:es)?|hack(?:ed|ing|s)?|leak(?:ed|s)?|security incident|data exposure|"
                       r"attack(?:s|ers)?|malicious|compromise[d]?|threat actors?|espionage|ransomware|"
@@ -60,7 +61,9 @@ def canonical(url):
 
 def validate(r):
     url = canonical(r["url"])
-    if urlsplit(url).hostname not in HOSTS.get(r["feed_key"], set()):
+    csaf = r["feed_key"] == "cisa" and re.fullmatch(
+        r"https://raw\.githubusercontent\.com/cisagov/CSAF/develop/csaf_files/(IT|OT|VA)/white/20\d\d/[a-z0-9-]+\.json", url)
+    if not csaf and urlsplit(url).hostname not in HOSTS.get(r["feed_key"], set()):
         raise ValueError("unexpected source host")
     if not norm(r["title"]) or not r["guid"].strip():
         raise ValueError("missing title or identifier")
