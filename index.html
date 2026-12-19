@@ -3,129 +3,103 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111c29">
-  <title>Morning Edition · AI Tracker</title>
-  <link rel="stylesheet" href="style.css">
+  <meta name="theme-color" content="#f7efdc">
+  <title>The Overview · AI Tracker</title>
+  <link rel="stylesheet" href="reader.css">
   <script defer src="archive.js"></script>
-  <script defer src="dashboard.js"></script>
+  
+  
+  <script defer src="reader.js"></script>
 </head>
-<body>
-  <aside>
-    <a href="#overview" class="brand" aria-label="AI tracker home">
-      <svg class="seal" viewBox="0 0 124 124" aria-hidden="true">
-        <ellipse id="petal" cx="62" cy="62" rx="57" ry="20"/>
-        <use href="#petal" transform="rotate(14 62 62)"/>
-        <use href="#petal" transform="rotate(28 62 62)"/>
-        <use href="#petal" transform="rotate(42 62 62)"/>
-        <use href="#petal" transform="rotate(56 62 62)"/>
-        <use href="#petal" transform="rotate(70 62 62)"/>
-        <use href="#petal" transform="rotate(84 62 62)"/>
-        <use href="#petal" transform="rotate(98 62 62)"/>
-        <use href="#petal" transform="rotate(112 62 62)"/>
-        <use href="#petal" transform="rotate(126 62 62)"/>
-        <use href="#petal" transform="rotate(140 62 62)"/>
-        <use href="#petal" transform="rotate(154 62 62)"/>
-        <use href="#petal" transform="rotate(168 62 62)"/>
-      </svg>
-      AI tracker
-    </a>
-    <nav aria-label="Dashboard">
-      <div role="tablist" aria-label="Tracker sections" aria-orientation="vertical">
-        <a href="#overview" role="tab" id="tab-overview" aria-controls="overview" aria-selected="true">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>Overview
-        </a>
-        <a href="#news" role="tab" id="tab-news" aria-controls="news" tabindex="-1" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h15v16H5q-2 0-2-2zM18 8h3v10q0 2-3 2M7 9h7M7 13h7M7 16h4"/></svg>News
-        </a>
-        <a href="#models" role="tab" id="tab-models" aria-controls="models" tabindex="-1" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2L2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Models
-        </a>
-        <a href="#security" role="tab" id="tab-security" aria-controls="security" tabindex="-1" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6"/></svg>Security
-        </a>
-        <a href="#legislation" role="tab" id="tab-legislation" aria-controls="legislation" tabindex="-1" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h20L12 3zM5 12v6M10 12v6M14 12v6M19 12v6M2 21h20"/></svg>Legislation
-        </a>
-        <a href="#all" role="tab" id="tab-all" aria-controls="all" tabindex="-1" aria-selected="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v7H3zM3 13h18v7H3zM10 7.5h4M10 16.5h4"/></svg>All records
-        </a>
-      </div>
-    </nav>
-    <a class="signature" href="https://christophertempleton.github.io/">Christopher Templeton</a>
-  </aside>
-  <main>
-    <header>
-      <span class="eyebrow" id="range"></span>
-      <span>Historical archive</span>
-    </header>
-    <noscript>Enable JavaScript to switch between sections.</noscript>
-    <section role="tabpanel" id="overview" aria-labelledby="tab-overview" tabindex="0">
-      <h1>Morning Edition</h1>
-      <div class="spread">
-        <article>
-          <svg class="engraving" viewBox="0 0 520 265" aria-hidden="true">
-            <defs>
-              <pattern id="stripe" patternUnits="userSpaceOnUse" width="5" height="5">
-                <path d="M0 1h5" stroke="currentColor" opacity=".6"/>
-              </pattern>
-              <pattern id="hatch" patternUnits="userSpaceOnUse" width="6" height="6">
-                <path d="M0 6L6 0" stroke="currentColor" opacity=".48"/>
-              </pattern>
-              <path id="ridge" d="M0 176L46 142L86 154L159 104L184 122L199 118L275 171L330 140L368 151L445 108L520 159V265H0Z"/>
-            </defs>
-            <rect width="520" height="265" fill="#214d47"/>
-            <g stroke="currentColor" stroke-width=".85" fill="none">
-              <circle cx="290" cy="138" r="112" stroke-dasharray="2 5"/>
-              <circle cx="290" cy="138" r="101"/>
-              <circle cx="290" cy="138" r="93"/>
-              <circle cx="290" cy="138" r="83"/>
-              <circle cx="290" cy="138" r="74" fill="currentColor"/>
-              <path d="M0 82h118m-73-9h86m238 9h135m-155 9h82m-410 1h69m6 8h104M375 109h92"/>
-              <use href="#ridge" fill="#183a37"/>
-              <use href="#ridge" fill="url(#hatch)"/>
-              <path d="M0 122L63 145L124 172L203 158L285 192L386 148L435 161L520 117V265H0Z" fill="#214d47"/>
-              <path d="M0 143Q80 148 172 198T355 209T520 153V265H0Z" fill="url(#stripe)"/>
-              <path d="M0 165Q87 174 163 217T321 236Q425 218 520 164V265H0Z" fill="#112e30"/>
-              <path d="M0 176Q85 183 165 225T324 243Q429 225 520 175M0 185Q85 192 165 234T324 252Q429 234 520 184M0 194Q85 201 165 243T324 261Q429 243 520 193"/>
-              <path d="M0 221Q100 192 202 245T435 236L520 218V265H0Z" fill="#10242a"/>
-              <rect x="10" y="10" width="500" height="245" opacity=".5"/>
-            </g>
-          </svg>
-          <div id="lead"></div>
-        </article>
-        <div class="directory">
-          <h2 class="eyebrow">Also in this edition</h2>
-          <div id="highlights"></div>
-          <a href="#all" class="browse">Search all records →</a>
+<body data-design="reading" data-collection="historical">
+  <aside class="frozen-note" aria-label="Edition information">
+    <strong>Historical collection</strong>
+    <span class="edition-label">2014–2025</span>
+    <details id="details">
+      <summary>About the archive</summary>
+      <div class="about">
+        <div class="bulletin" hidden>
+          <div id="clocks"></div>
+          <button type="button" id="refresh">Refresh</button>
         </div>
+        <p id="selection-count"></p>
+        <p>This archive contains editorial titles and descriptions. Each entry cites its source. No live feed is connected.</p>
+        <p>AI Intelligence Tracker by <a href="https://christophertempleton.github.io/">Christopher Templeton</a></p>
       </div>
+    </details>
+  </aside>
+  <header>
+    <div class="publine">
+      <span>AI Intelligence Tracker</span>
+      <span id="nameplate">The Overview</span>
+      <a href="https://christophertempleton.github.io/">Christopher Templeton</a>
+    </div>
+    <div class="issue">
+      <span class="eyebrow" id="issue-date"></span>
+      <nav aria-label="Dashboard">
+        <div role="tablist" aria-label="Tracker sections" aria-orientation="horizontal">
+          <a href="#overview" role="tab" id="tab-overview" aria-controls="overview" aria-selected="true">Overview</a>
+          <a href="#news" role="tab" id="tab-news" aria-controls="news" tabindex="-1" aria-selected="false">News</a>
+          <a href="#models" role="tab" id="tab-models" aria-controls="models" tabindex="-1" aria-selected="false">Models</a>
+          <a href="#security" role="tab" id="tab-security" aria-controls="security" tabindex="-1" aria-selected="false">Security</a>
+          <a href="#legislation" role="tab" id="tab-legislation" aria-controls="legislation" tabindex="-1" aria-selected="false">Legislation</a>
+          <a href="#all" role="tab" id="tab-all" aria-controls="all" tabindex="-1" aria-selected="false">All records</a>
+        </div>
+      </nav>
+      <a class="archives" href="#archives">The Overview Archives</a>
+    </div>
+    <div id="warnings" role="status"></div>
+  </header>
+  <main>
+    <noscript>Enable JavaScript to read the historical archive.</noscript>
+    <section role="tabpanel" id="overview" aria-labelledby="tab-overview" tabindex="0">
+      <div id="edition"></div>
+    </section>
+    <section id="archives" aria-labelledby="archive-title" hidden>
+      <h2 tabindex="-1" id="archive-title">The Overview Archives</h2>
+      <div id="issues"></div>
     </section>
     <section role="tabpanel" id="all" aria-labelledby="tab-all" tabindex="0" hidden>
-      <h1>All records</h1>
+      <h2>All records</h2>
       <p class="intro">Search the full published archive across all topics.</p>
       <div class="catalog"></div>
     </section>
     <section role="tabpanel" id="news" aria-labelledby="tab-news" tabindex="0" hidden>
-      <h1>News</h1>
+      <h2>News</h2>
       <p class="intro">Industry announcements and research milestones. Research dates mark first publication on arXiv.</p>
       <div class="catalog"></div>
     </section>
     <section role="tabpanel" id="models" aria-labelledby="tab-models" tabindex="0" hidden>
-      <h1>Models</h1>
+      <h2>Models</h2>
       <p class="intro">Releases, previews and technical papers. Paper dates mark first publication on arXiv.</p>
       <div class="catalog"></div>
     </section>
     <section role="tabpanel" id="security" aria-labelledby="tab-security" tabindex="0" hidden>
-      <h1>Security</h1>
+      <h2>Security</h2>
       <p class="intro">Entries use the disclosure date. Reports of misuse and data exposure do not always establish a breach.</p>
       <div class="catalog"></div>
     </section>
     <section role="tabpanel" id="legislation" aria-labelledby="tab-legislation" tabindex="0" hidden>
-      <h1>Legislation</h1>
+      <h2>Legislation</h2>
       <p class="intro">Legislative and regulatory actions as of the dates shown. Laws may have changed since then.</p>
       <div class="catalog"></div>
     </section>
-    <footer>Selected historical records · Automatic updates are off</footer>
   </main>
+  <footer>
+    <span><span id="range"></span> · Historical catalog</span>
+    <a href="#all" class="browse">Search all records →</a>
+  </footer>
+  <dialog aria-labelledby="headline">
+    <form method="dialog">
+      <span class="eyebrow">The Overview · AI Intelligence Tracker</span>
+      <button aria-label="Close article" autofocus>×</button>
+    </form>
+    <div id="record"></div>
+    <div class="pager">
+      <button id="previous">← Previous</button>
+      <span id="position" class="eyebrow"></span>
+      <button id="next">Next →</button>
+    </div>
+  </dialog>
 </body>
 </html>
