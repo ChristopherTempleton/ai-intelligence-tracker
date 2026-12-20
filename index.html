@@ -10,6 +10,18 @@
   
   
   <script defer src="reader.js"></script>
+  <link rel="canonical" href="https://ChristopherTempleton.com/ai-intelligence-tracker/">
+  <meta property="og:site_name" content="ChristopherTempleton.com">
+  <meta property="og:title" content="AI Intelligence Tracker · ChristopherTempleton.com">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://ChristopherTempleton.com/ai-intelligence-tracker/">
+  <style>
+    footer .site-link { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .8rem; grid-column: 1 / -1; }
+    footer .site-link a { color: var(--ink); }
+    footer #copy-link { padding: .3rem 0; background: none; border: 0; color: inherit; text-decoration: underline; text-underline-offset: .2em; font: inherit; }
+    footer #copy-link:hover { color: var(--green); }
+    footer { flex-wrap: wrap; gap: .5rem 1rem; }
+  </style>
 </head>
 <body data-design="reading" data-collection="historical">
   <aside class="frozen-note" aria-label="Edition information">
@@ -24,7 +36,7 @@
         </div>
         <p id="selection-count"></p>
         <p>This archive contains editorial titles and descriptions. Each entry cites its source. No live feed is connected.</p>
-        <p>AI Intelligence Tracker by <a href="https://christophertempleton.github.io/">Christopher Templeton</a></p>
+        <p>AI Intelligence Tracker by <a href="https://ChristopherTempleton.com/">Christopher Templeton</a></p>
       </div>
     </details>
   </aside>
@@ -32,7 +44,7 @@
     <div class="publine">
       <span>AI Intelligence Tracker</span>
       <span id="nameplate">The Overview</span>
-      <a href="https://christophertempleton.github.io/">Christopher Templeton</a>
+      <a href="https://ChristopherTempleton.com/">Christopher Templeton</a>
     </div>
     <div class="issue">
       <span class="eyebrow" id="issue-date"></span>
@@ -86,6 +98,7 @@
     </section>
   </main>
   <footer>
+    <span class="site-link"><a href="https://ChristopherTempleton.com/">ChristopherTempleton.com</a><button type="button" id="copy-link" aria-live="polite" hidden>Copy link</button></span>
     <span><span id="range"></span> · Historical catalog</span>
     <a href="#all" class="browse">Search all records →</a>
   </footer>
@@ -101,5 +114,25 @@
       <button id="next">Next →</button>
     </div>
   </dialog>
+<script>
+  (() => {
+    const button = document.getElementById('copy-link');
+    const sections = ['#overview', '#news', '#models', '#security', '#legislation', '#all', '#archives'];
+    let timer;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      const hash = location.hash;
+      const url = 'https://ChristopherTempleton.com/ai-intelligence-tracker/' + (sections.includes(hash) ? hash : '');
+      try {
+        await navigator.clipboard.writeText(url);
+        button.textContent = 'Copied!';
+        clearTimeout(timer);
+        timer = setTimeout(() => { button.textContent = 'Copy link'; }, 2000);
+      } catch {
+        window.prompt('Copy this link', url);
+      }
+    });
+  })();
+  </script>
 </body>
 </html>
