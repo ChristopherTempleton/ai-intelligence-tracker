@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7efdc">
   <title>The Overview · AI Tracker</title>
-  <link rel="stylesheet" href="reader.css?v=links1">
+  <link rel="stylesheet" href="reader.css?v=links2">
   <script defer src="archive.js"></script>
   
   
-  <script defer src="reader.js?v=links1"></script>
+  <script defer src="reader.js?v=links2"></script>
   <link rel="canonical" href="https://ChristopherTempleton.com/ai-intelligence-tracker/">
   <meta property="og:site_name" content="ChristopherTempleton.com">
   <meta property="og:title" content="AI Intelligence Tracker · ChristopherTempleton.com">
@@ -23,7 +23,7 @@
     footer { flex-wrap: wrap; gap: .5rem 1rem; }
   </style>
 </head>
-<body data-design="reading" data-collection="historical">
+<body data-design="reading" data-collection="historical" data-loading="true">
   <aside class="frozen-note" aria-label="Edition information">
     <strong><a href="#all">Research Index →</a></strong>
     <span id="index-status" role="status">Checking recent links…</span>
@@ -35,7 +35,7 @@
           <button type="button" id="refresh">Refresh</button>
         </div>
         <p id="selection-count"></p>
-        <p>The index checks ten feeds every six hours. Recent links use publisher headlines and feed dates. Topics are assigned automatically. Coverage is partial. The Overview features historical selections from 2014–2025, which have editorial descriptions.</p>
+        <p>The index checks ten feeds every six hours. Recent links use publisher headlines and feed dates. Topics are assigned automatically. Coverage is partial. The Overview shows the newest link in each section. Handpicked highlights from 2014–2025 are in the archive.</p>
         <p>AI Intelligence Tracker by <a href="https://ChristopherTempleton.com/">Christopher Templeton</a></p>
       </div>
     </details>
@@ -58,7 +58,7 @@
           <a href="#all" role="tab" id="tab-all" aria-controls="all" tabindex="-1" aria-selected="false">All records</a>
         </div>
       </nav>
-      <a class="archives" href="#archives">The Overview Archives</a>
+      <a class="archives" href="#archives">Archive highlights</a>
     </div>
     <div id="warnings" role="status"></div>
   </header>
@@ -68,7 +68,7 @@
       <div id="edition"></div>
     </section>
     <section id="archives" aria-labelledby="archive-title" hidden>
-      <h2 tabindex="-1" id="archive-title">The Overview Archives</h2>
+      <h2 tabindex="-1" id="archive-title">Archive highlights</h2>
       <div id="issues"></div>
     </section>
     <section role="tabpanel" id="all" aria-labelledby="tab-all" tabindex="0" hidden>

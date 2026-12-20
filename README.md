@@ -1,6 +1,6 @@
 # AI Intelligence Tracker
 
-[Search the Research Index](https://ChristopherTempleton.com/ai-intelligence-tracker/#all) or visit [The Overview](https://ChristopherTempleton.com/ai-intelligence-tracker/). The Overview features four historical selections. The searchable catalog retains 40 historical records from 2014–2025.
+[Search the Research Index](https://ChristopherTempleton.com/ai-intelligence-tracker/#all) or visit [The Overview](https://ChristopherTempleton.com/ai-intelligence-tracker/). The Overview previews the latest link from each Index section by feed date. [Archive highlights](https://ChristopherTempleton.com/ai-intelligence-tracker/#archives) preserves the four handpicked historical selections. The searchable catalog retains 40 historical records from 2014–2025.
 
 ## Recent links
 

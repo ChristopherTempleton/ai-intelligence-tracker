@@ -1155,3 +1155,11 @@ dialog:has(.desk-bar) :is(.drawer button,.close-desk):focus-visible { outline-co
 .frozen-note { flex-wrap:wrap; }
 #index-status { text-align: center; }
 @media(max-width:620px) { #index-status { flex-basis:100%;order:3; } }
+
+#issues .volume { margin-top: 24px; }
+#issues > a { display: inline-block; margin-top: 14px; }
+.retry-index { display: block; margin: 20px auto; padding: 12px 22px; background: #27524c; color: #fff2d8; }
+.cloth button span { min-width: 0; overflow-wrap: anywhere; }
+body[data-loading=true] .research :is(.intro, .catalog) { display: none; }
+body[data-loading=true] .research::after { content: "Loading the Research Index…"; display: block; margin-top: 24px; }
+@media (max-width: 760px) { .library-section { flex-wrap: wrap; } }

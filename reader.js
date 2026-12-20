@@ -90,15 +90,15 @@ const academicEdition = (() => {
     const picks = issue.items.slice(0, spotlightLimit);
     const book = element('div', '', 'volume');
     const contents = element('section', '', 'cloth');
-    contents.setAttribute('aria-label', 'Contents');
+    contents.setAttribute('aria-label', issue.latest ? 'Latest by section' : 'Contents');
     const label = element('div', '', 'binding');
-    const heading = element('h2', 'Contents');
+    const heading = element('h2', issue.latest ? 'Latest' : 'Contents');
     const size = issue.items.length;
     const range = size > picks.length ? '1–' + picks.length + ' of ' : '';
     const current = !historicalSite && issue === snapshot.editions[0] && !archiveView();
     const caption = historicalSite ? ' historical selections from the Research Index' : frozen ? ' provisional selections from the Research Index' : current ? (size === 1 ? ' article' : ' articles') + ' curated from the Research Index'
       : size === 1 ? ' selection' : ' selections';
-    heading.append(element('small', range + size + caption));
+    heading.append(element('small', issue.latest ? 'Newest link in each section' : range + size + caption));
     label.append(seal(), heading);
     contents.append(label);
     const leaf = element('div', '', 'leaf');
@@ -133,7 +133,7 @@ const academicEdition = (() => {
       buttons.forEach((btn, n) => btn.setAttribute('aria-pressed', String(n === selected)));
       const item = picks[selected];
       const open = event => historicalSite
-        ? indexView.openDesk(publicArchive.picks, selected, event.currentTarget)
+        ? indexView.openDesk(issue.items, selected, event.currentTarget)
         : openReader(item, issue.items);
       const subject = element('div', '', 'running-head');
       const desk = indexLabel(issue, item).desk;
@@ -242,11 +242,34 @@ const publicArchive = (() => {
     source.setAttribute('aria-label', 'Read original source · ' + item.source + ' (opens in a new tab)');
     actions.append(action('View record →', open), source);
     feature.replaceChildren(subject, headline, reference,
-      element('div', 'Historical record · Editorial title', 'evidence-note'), actions);
+      element('div', item.automated ? 'Publisher headline · Automatically indexed' : 'Historical record · Editorial title', 'evidence-note'), actions);
+  }
+  let latest;
+  function syncBook() {
+    // Index rows arrive in descending feed-date order.
+    const seen = new Set();
+    const items = indexedLinks.filter(row => {
+      if (seen.has(row.category)) return false;
+      seen.add(row.category);
+      return true;
+    });
+    latest = {items, latest:true};
   }
   function render() {
     const host = document.getElementById('edition');
-    document.getElementById('issue-date').textContent = '2014–2025';
+    const issues = document.getElementById('issues');
+    const past = archiveView();
+    document.getElementById('issue-date').textContent = past ? '2014–2025'
+      : indexState === 'ready' ? dateFormat.format(lastCheck) : '';
+    document.getElementById('range').textContent = indexCount();
+    if (past) {
+      host.replaceChildren();
+      issues.replaceChildren(jump('#overview', '← Back to the latest links'), academicEdition(issue).view);
+      return;
+    }
+    issues.replaceChildren();
+    if (panels[0].hidden) { host.replaceChildren(); return; }
+    const previous = host.querySelector('input');
     const search = element('form', '', 'archive-search');
     search.setAttribute('role', 'search');
     const title = element('div', '');
@@ -256,6 +279,7 @@ const publicArchive = (() => {
     input.placeholder = 'Search titles, sources and dates';
     input.setAttribute('aria-label', 'Search the Research Index');
     input.autocomplete = 'off';
+    if (previous) input.value = previous.value;
     search.append(title, input, element('button', 'Search →'));
     search.addEventListener('submit', event => {
       event.preventDefault();
@@ -266,12 +290,24 @@ const publicArchive = (() => {
       field.dispatchEvent(new Event('input', {bubbles:true}));
       field.focus();
     });
-    host.replaceChildren(search, academicEdition(issue).view);
-    const issues = document.getElementById('issues');
-    issues.replaceChildren(element('p', 'No dated editions have been published. The Overview features historical selections.'),
-      jump('#overview', 'View historical selections →'));
+    const keepFocus = previous && previous === document.activeElement;
+    host.replaceChildren(search);
+    if (keepFocus) input.focus({preventScroll:true});
+    if (indexedLinks.length) {
+      host.append(academicEdition(latest).view);
+    } else {
+      const empty = element('div', '', 'empty');
+      const waiting = indexState === 'checking';
+      empty.append(element('h2', waiting ? 'Checking recent headlines…' :
+        indexState === 'ready' ? 'No recent links in this update' : 'Recent links are unavailable'));
+      if (!waiting) {
+        empty.append(jump('#all', 'Search the archive →'));
+        if (indexState === 'unavailable') empty.append(action('Try again', refreshLinks, 'retry-index'));
+      }
+      host.append(empty);
+    }
   }
-  return {picks, policyLink, leaf, render};
+  return {picks, policyLink, leaf, render, syncBook, isLatest:rows => latest && rows === latest.items};
 })();
 
 'use strict';
@@ -342,7 +378,7 @@ const researchIndex = (() => {
   function openDesk(rows, index, trigger) {
     const record = document.getElementById('record');
     const top = element('div', '', 'desk-bar');
-    const back = action(historicalSite && rows === publicArchive.picks ? 'Back to selections' : 'Back to Ledger', () => reader.close(), 'close-desk');
+    const back = action(publicArchive.isLatest(rows) ? 'Back to Overview' : historicalSite && rows === publicArchive.picks ? 'Back to selections' : 'Back to Ledger', () => reader.close(), 'close-desk');
     top.append(element('span', 'Study desk'), back);
     const layout = desk(rows, index);
     record.replaceChildren(top, layout);
@@ -517,7 +553,7 @@ const researchIndex = (() => {
     paper.append(content, nav);
     if (inReader) {
       const aside = element('div', '', 'desk-index');
-      const header = element('h3', historicalSite && rows === publicArchive.picks ? 'In this selection' : 'In this ledger');
+      const header = element('h3', publicArchive.isLatest(rows) ? 'Latest by section' : historicalSite && rows === publicArchive.picks ? 'In this selection' : 'In this ledger');
       header.append(element('span', rows.length + (rows.length === 1 ? ' record' : ' records')));
       aside.append(header, drawer);
       layout.append(paper, aside);
@@ -745,7 +781,8 @@ tabList.addEventListener('keydown', event => {
 window.addEventListener('hashchange', showPanel);
 window.addEventListener('popstate', showPanel);
 
-let indexedLinks = [];
+let indexedLinks = [], indexState = 'checking';
+let lastCheck = 0, lastIssue = 0, lastBody = '', pending, sequence = 0;
 const records = archive.slice().sort((a, b) => b.date.localeCompare(a.date));
 const dateFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'
@@ -941,6 +978,7 @@ function reportCard(item, index, items) {
 // Display labels are separate from article content. Schema 1.1 has no short
 // headlines or assigned desks, so use the exact headline outside the mockup.
 function indexLabel(issue, item) {
+  if (issue.latest) return {desk: previewSubjects.sections[item.category], short: item.title};
   if (historicalSite) return {desk: indexView.subject(item) || item.type, short: item.title};
   if (frozen) return {desk: indexView.subject({report: item}), short: item.short};
   if (localPreview && typeof previewLabels !== 'undefined') {
@@ -1347,10 +1385,12 @@ const subjects = new Map([
 ]);
 const staleAfter = 8 * 3600000;
 const indexStatus = document.getElementById('index-status');
-let lastCheck = 0, lastIssue = 0, lastBody = '', pending, sequence = 0;
 
 function indexCount() {
-  return (indexedLinks.length ? indexedLinks.length + ' recent links · ' : '') + records.length + ' historical records';
+  if (indexState === 'checking') return 'Loading the Research Index…';
+  if (!indexedLinks.length) return records.length + ' records · Archive only';
+  return (records.length + indexedLinks.length) + ' records total · ' + indexedLinks.length +
+    ' recent · ' + records.length + ' archived';
 }
 
 function validateIndex(data, now) {
@@ -1404,13 +1444,16 @@ function updateLinks(rows) {
     if (controls[0]) controls[0].dispatchEvent(new Event('input',{bubbles:true}));
     if (focus >= 0) controls[focus].focus({preventScroll:true});
   }
-  const count = document.querySelector('.archive-search p');
-  if (count) count.textContent = indexCount();
-  document.getElementById('range').textContent = indexCount();
+  document.body.dataset.loading = 'false';
+  publicArchive.syncBook();
+  publicArchive.render();
 }
 
 function archiveOnly() {
-  if (indexedLinks.length) updateLinks([]);
+  if (indexState !== 'unavailable') {
+    indexState = 'unavailable';
+    updateLinks([]);
+  }
   indexStatus.textContent = 'Recent links unavailable · Historical records available';
 }
 async function refreshLinks() {
@@ -1429,11 +1472,13 @@ async function refreshLinks() {
     const data = JSON.parse(text);
     const {rows,checked,issued} = validateIndex(data, Date.now());
     if (issued === lastIssue && lastBody !== text) throw Error();
-    if (lastBody !== text || indexedLinks.length !== rows.length) updateLinks(rows);
+    const changed = indexState !== 'ready' || lastBody !== text || indexedLinks.length !== rows.length;
     lastCheck = checked;
+    indexState = 'ready';
+    if (changed) updateLinks(rows);
     lastIssue = issued;
     lastBody = text;
-    indexStatus.textContent = rows.length+' recent links · Checked '+clockFormat.format(checked)+
+    indexStatus.textContent = rows.length+(rows.length === 1 ? ' recent link' : ' recent links')+' · Checked '+clockFormat.format(checked)+
       (data.responding < 10 ? ' · '+data.responding+'/10 feeds responding' : '');
   } catch {
     if (id === sequence) archiveOnly();
