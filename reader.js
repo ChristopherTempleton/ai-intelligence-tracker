@@ -224,7 +224,7 @@ const academicEdition = (() => {
 
 // Explicit historical release. This is never a fallback for a failed feed.
 const previewSubjects = {
-  sections: {news: 'Discovery', models: 'New capabilities', legislation: 'Federal Legislation', security: 'Breaches & attacks'},
+  sections: {news: 'Research & news', models: 'New capabilities', legislation: 'Federal Legislation', security: 'Security'},
   subjectLabels: []
 };
 const publicArchive = (() => {
@@ -250,11 +250,11 @@ const publicArchive = (() => {
     const search = element('form', '', 'archive-search');
     search.setAttribute('role', 'search');
     const title = element('div', '');
-    title.append(element('h2', 'Research Index'), element('p', records.length + ' historical records · 2014–2025'));
+    title.append(element('h2', 'Research Index'), element('p', indexCount()));
     const input = element('input', '');
     input.type = 'search';
     input.placeholder = 'Search titles, sources and dates';
-    input.setAttribute('aria-label', 'Search historical records');
+    input.setAttribute('aria-label', 'Search the Research Index');
     input.autocomplete = 'off';
     search.append(title, input, element('button', 'Search →'));
     search.addEventListener('submit', event => {
@@ -266,7 +266,7 @@ const publicArchive = (() => {
       field.dispatchEvent(new Event('input', {bubbles:true}));
       field.focus();
     });
-    host.replaceChildren(academicEdition(issue).view, search);
+    host.replaceChildren(search, academicEdition(issue).view);
     const issues = document.getElementById('issues');
     issues.replaceChildren(element('p', 'No dated editions have been published. The Overview features historical selections.'),
       jump('#overview', 'View historical selections →'));
@@ -295,6 +295,7 @@ const researchIndex = (() => {
     security: ['SEC-001','SEC-002','SEC-005','SEC-006','SEC-008','SEC-009','SEC-010']
   };
   function section(record) {
+    if (record.automated) return record.category;
     if (historicalSite && record.category === 'legislation') return undefined;
     if (!record.report) return Object.keys(historical).find(key => historical[key].includes(record.id));
     if (frozen) return record.report.section;
@@ -302,7 +303,7 @@ const researchIndex = (() => {
     const label = subjectLabels.find(r => r.id === id && r.revision === revision && r.title === title);
     return label && label.section;
   }
-  const subject = record => sections[section(record)];
+  const subject = record => record.automated ? record.topic : sections[section(record)];
   const rank = record => {
     const edition = snapshot && snapshot.editions[0];
     return record.report && edition ? edition.items.indexOf(record.report) + 1 : 0;
@@ -397,7 +398,7 @@ const researchIndex = (() => {
       trigger.setAttribute('aria-haspopup', 'dialog');
       heading.append(trigger);
       citationCell.append(heading, publisherLink(r));
-      if (!current) {
+      if (!current && !r.automated) {
         const note = element('details', '');
         note.append(element('summary', 'Abstract'), element('p', r.summary));
         citationCell.append(note);
@@ -469,7 +470,7 @@ const researchIndex = (() => {
         facts.append(element('dt', term), info);
       };
       add('Source', publisherLink(r));
-      add(r.report ? 'Published' : 'Date', inReader && r.report ? timeLabel(r.report.published_at) : date(r));
+      add(r.automated ? 'Feed date' : r.report ? 'Published' : 'Date', inReader && r.report ? timeLabel(r.report.published_at) : date(r));
       if (r.report) {
         add(frozen ? 'Status' : 'Evidence', evidenceNote(r.report));
         if (r.report.event_date) add('Event date', timeLabel(r.report.event_date, dateFormat));
@@ -479,6 +480,10 @@ const researchIndex = (() => {
         actions.append(inReader ? publisher(r.report.sources[0], 'Read original article', 'original')
           : action('Inspect record →', () => openReader(r.report)));
         if (rank(r)) actions.append(overviewLink(r));
+      } else if (r.automated) {
+        const direct = citation(r);
+        direct.textContent = 'Read at ' + r.source + ' ↗';
+        actions.append(direct,element('p','Automatically indexed publisher headline. The feed date may differ from the event date.'));
       } else actions.append(element('p', r.summary));
       if (inReader) {
         const headline = element('h2', r.title);
@@ -575,7 +580,11 @@ const researchIndex = (() => {
       if (historicalSite) intro.textContent = 'Historical records · 2014–2025. Titles and abstracts are editorial descriptions.';
       if (panel.id === 'legislation') intro.textContent = 'National bills and laws worldwide. Find state and regional measures in All records.';
     }
-    if (historicalSite && panel.id === 'legislation') {
+    if (historicalSite && indexedLinks.length) {
+      intro.textContent = panel.id === 'legislation' ? 'Bill versions from GovInfo. A listing does not establish enactment.' : 'Publisher headlines from the past 14 days and historical records. Dates on links come from the source feed.';
+    }
+    host.hidden = false;
+    if (historicalSite && panel.id === 'legislation' && !entries.length) {
       intro.replaceChildren('This collection has no national bills or laws yet. For regional policy, see ',
         publicArchive.policyLink(), ' or browse ', jump('#all', 'all records'), '.');
       host.hidden = true;
@@ -736,6 +745,7 @@ tabList.addEventListener('keydown', event => {
 window.addEventListener('hashchange', showPanel);
 window.addEventListener('popstate', showPanel);
 
+let indexedLinks = [];
 const records = archive.slice().sort((a, b) => b.date.localeCompare(a.date));
 const dateFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'
@@ -1205,7 +1215,7 @@ function renderCatalogs() {
       latest.setAttribute('aria-pressed', String(current));
       history.setAttribute('aria-pressed', String(!current));
       intro.textContent = current ? 'Current headlines by publication date. Select a headline to see its sources.' : historical;
-      catalog(panel, filter(current ? reports : records), current);
+      catalog(panel, filter(current ? reports : indexedLinks.concat(records)), current);
     }
     display(!!snapshot && !preferArchive);
   }
@@ -1317,3 +1327,124 @@ setInterval(updateStatus, 30000);
 renderCatalogs();
 showPanel();
 if (!historicalSite) loadReports();
+
+// Automated source links are independent of the manually curated Overview.
+const sourcePaths = new Map([
+  ['OpenAI News', 'openai.com/index/'],
+  ['Google AI', 'blog.google/innovation-and-ai/'],
+  ['Google DeepMind', 'deepmind.google/blog/'],
+  ['Microsoft Security', 'www.microsoft.com/en-us/security/blog/'],
+  ['Microsoft Research', 'www.microsoft.com/en-us/research/blog/'],
+  ['GovInfo', 'www.govinfo.gov/app/details/BILLS-'],
+  ['NIST', 'www.nist.gov/news-events/news/'],
+  ['TechCrunch', 'techcrunch.com/'],
+  ['SecurityWeek', 'www.securityweek.com/'],
+  ['eDiscovery Today', 'ediscoverytoday.com/']
+]);
+const subjects = new Map([
+  ['Federal bills','legislation'], ['Discovery','news'], ['AI news','news'],
+  ['eDiscovery','news'], ['Security','security'], ['New capabilities','models']
+]);
+const staleAfter = 8 * 3600000;
+const indexStatus = document.getElementById('index-status');
+let lastCheck = 0, lastIssue = 0, lastBody = '', pending, sequence = 0;
+
+function indexCount() {
+  return (indexedLinks.length ? indexedLinks.length + ' recent links · ' : '') + records.length + ' historical records';
+}
+
+function validateIndex(data, now) {
+  const exact = (obj, keys) => obj && Object.keys(obj).sort().join(',') === keys;
+  const stamp = value => {
+    const ms = Date.parse(value);
+    if (typeof value !== 'string' || new Date(ms).toISOString().replace('.000Z','Z') !== value) throw Error();
+    return ms;
+  };
+  if (!exact(data,'checked,issued,items,responding,version') || data.version !== 'links-1' ||
+      !Array.isArray(data.items) || data.items.length > 250 || !Number.isInteger(data.responding) ||
+      data.responding < 0 || data.responding > sourcePaths.size) throw Error();
+  const checked = stamp(data.checked);
+  const issued = stamp(data.issued);
+  if (issued < checked || issued > now + 60000 || issued < lastIssue) throw Error();
+  if (checked > now + 60000 || now - checked >= staleAfter || checked < lastCheck) throw Error();
+  const seen = new Set();
+  let prior = checked;
+  const rows = data.items.map((item,i) => {
+    if (!exact(item, 'date,publisher,title,topic,url')) throw Error();
+    const {title, date, topic, url, publisher} = item;
+    const time = stamp(date);
+    if (time > prior || checked-time > 14*86400000 || !subjects.has(topic) ||
+        typeof title !== 'string' || title.trim() !== title || title.length < 6 || title.length > 350 ||
+        /[<>{}@\\\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/.test(title) ||
+        !sourcePaths.has(publisher) || typeof url !== 'string' || url.length > 450 ||
+        !url.startsWith('https://'+sourcePaths.get(publisher)) ||
+        !/^https:\/\/[a-z.]+\/[a-zA-Z0-9_/-]+$/.test(url) || seen.has(url)) throw Error();
+    prior = time;
+    seen.add(url);
+    return {automated:true, id:'L-'+String(i+1).padStart(3,'0'), category:subjects.get(topic), topic,
+      type:'Source link', date:date.slice(0,10), title, source:publisher, source_url:url};
+  });
+  return {rows,checked,issued};
+}
+
+function updateLinks(rows) {
+  const remembered = panels.slice(1).map(panel => {
+    const controls = [...panel.querySelectorAll('.tools input,.tools select')];
+    return {panel, values:controls.map(c=>c.value), focus:controls.indexOf(document.activeElement)};
+  });
+  if (reader.open) reader.close();
+  indexedLinks = rows;
+  renderCatalogs();
+  for (const {panel,values,focus} of remembered) {
+    const controls = [...panel.querySelectorAll('.tools input,.tools select')];
+    controls.forEach((control,i) => {
+      if (values[i] === undefined) return;
+      if (control.tagName !== 'SELECT' || [...control.options].some(o=>o.value===values[i])) control.value = values[i];
+    });
+    if (controls[0]) controls[0].dispatchEvent(new Event('input',{bubbles:true}));
+    if (focus >= 0) controls[focus].focus({preventScroll:true});
+  }
+  const count = document.querySelector('.archive-search p');
+  if (count) count.textContent = indexCount();
+  document.getElementById('range').textContent = indexCount();
+}
+
+function archiveOnly() {
+  if (indexedLinks.length) updateLinks([]);
+  indexStatus.textContent = 'Recent links unavailable · Historical records available';
+}
+async function refreshLinks() {
+  const id = ++sequence;
+  if (pending) pending.abort();
+  const controller = pending = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(), 12000);
+  try {
+    const res = await fetch('./data/index.json?check='+Math.floor(Date.now()/60000), {
+      cache:'no-store', mode:'same-origin', redirect:'error', credentials:'omit', signal:controller.signal
+    });
+    if (res.status !== 200 || !/^application\/json\b/i.test(res.headers.get('content-type') || '')) throw Error();
+    const text = await res.text();
+    if (id !== sequence) return;
+    if (text.length > 300000) throw Error();
+    const data = JSON.parse(text);
+    const {rows,checked,issued} = validateIndex(data, Date.now());
+    if (issued === lastIssue && lastBody !== text) throw Error();
+    if (lastBody !== text || indexedLinks.length !== rows.length) updateLinks(rows);
+    lastCheck = checked;
+    lastIssue = issued;
+    lastBody = text;
+    indexStatus.textContent = rows.length+' recent links · Checked '+clockFormat.format(checked)+
+      (data.responding < 10 ? ' · '+data.responding+'/10 feeds responding' : '');
+  } catch {
+    if (id === sequence) archiveOnly();
+  } finally {
+    clearTimeout(timeout);
+    if (id === sequence) pending = null;
+  }
+}
+refreshLinks();
+setInterval(refreshLinks, 5*60000);
+setInterval(()=>{ if (lastCheck && Date.now()-lastCheck >= staleAfter) archiveOnly(); },30000);
+window.addEventListener('pagehide',()=>{ ++sequence; if (pending) pending.abort(); archiveOnly(); });
+window.addEventListener('pageshow',event=>{ if (event.persisted) refreshLinks(); });
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refreshLinks(); });

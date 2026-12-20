@@ -1148,3 +1148,10 @@ dialog:has(.desk-bar) :is(.drawer button,.close-desk):focus-visible { outline-co
   .archive-search div {grid-column:1/-1}
   .archive-search input,.archive-search button {padding:0 8px}
 }
+
+#edition .archive-search { margin: 18px 0 28px; }
+.ledger h3, .study-desk h2 { overflow-wrap: anywhere; }
+#edition .archive-search p { font-size: 15px; }
+.frozen-note { flex-wrap:wrap; }
+#index-status { text-align: center; }
+@media(max-width:620px) { #index-status { flex-basis:100%;order:3; } }
