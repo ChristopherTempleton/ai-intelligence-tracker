@@ -1163,3 +1163,55 @@ dialog:has(.desk-bar) :is(.drawer button,.close-desk):focus-visible { outline-co
 body[data-loading=true] .research :is(.intro, .catalog) { display: none; }
 body[data-loading=true] .research::after { content: "Loading the Research Index…"; display: block; margin-top: 24px; }
 @media (max-width: 760px) { .library-section { flex-wrap: wrap; } }
+
+@media (max-width: 560px) {
+  #all.research .tools { grid-template-columns: minmax(0, 1fr) auto; }
+  #all.research .tools select:first-of-type { grid-column: 1 / -1; }
+  #all.research .tools select { border-left: 1px solid #a3b2b45e; font-size: 16px; padding-inline: 12px; }
+  #all.research .tools > * { min-height: 44px; }
+  #all.research .tools button { padding-inline: 16px; }
+}
+
+.record-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(2, minmax(170px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.record-filters label { min-width: 0; color: var(--muted); font: 14px/1.4 var(--sans); }
+.record-filters :is(input, select) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 10px;
+  color-scheme: dark;
+  color: var(--ink);
+  background-color: #101c2b;
+  border: 1px solid #a3b2b45e;
+  font: 16px var(--sans);
+}
+.record-filters [aria-invalid=true] { border-color: #ffd888; }
+.filter-toggle { display: none; }
+@media (max-width: 700px) {
+  .filter-toggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    font: 16px var(--sans);
+    color: var(--green);
+  }
+  .filter-toggle::after { content: '+'; font-size: 22px; }
+  .filter-toggle[aria-expanded=true]::after { content: '−'; }
+  .filter-toggle[aria-expanded=false] + .record-filters { display: none; }
+  .record-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .record-filters label:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 440px) {
+  .record-filters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}

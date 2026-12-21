@@ -837,6 +837,63 @@ function normalize(text) {
   return text.toLowerCase().replace(/[’‘]/g, "'").replace(/[,·]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
+function recordFilters(host, entries, render) {
+  const group = element('div', '', 'record-filters');
+  group.setAttribute('role', 'group');
+  group.setAttribute('aria-label', 'Publisher and date range');
+  function field(name, control) {
+    const label = element('label', name);
+    label.append(control);
+    group.append(label);
+    return control;
+  }
+  const publisher = field('Publisher', element('select', '', 'record-publisher'));
+  publisher.add(new Option('All publishers', ''));
+  const sources = new Set(entries.map(r => r.source));
+  for (const name of [...sources].sort((a,b) => a.localeCompare(b, 'en'))) {
+    publisher.add(new Option(name, name));
+  }
+  const from = field('From', element('input', '', 'record-from'));
+  const through = field('Through', element('input', '', 'record-through'));
+  from.type = through.type = 'date';
+  group.addEventListener('input', render);
+  group.id = 'all-record-filters';
+  const toggle = action('Publisher & dates', () => {
+    host.dataset.filtersOpen = host.dataset.filtersOpen === 'true' ? 'false' : 'true';
+    syncToggle();
+  }, 'filter-toggle');
+  toggle.setAttribute('aria-controls', group.id);
+  function syncToggle() {
+    const active = [publisher, from, through].filter(c => c.value || (c.validity && c.validity.badInput)).length;
+    toggle.textContent = 'Publisher & dates' + (active ? ' (' + active + ')' : '');
+    toggle.setAttribute('aria-expanded', host.dataset.filtersOpen === 'true' ? 'true' : 'false');
+  }
+  syncToggle();
+  host.append(toggle, group);
+  return {
+    reset() {
+      publisher.value = from.value = through.value = '';
+      const missing = publisher.querySelector('.missing-publisher');
+      if (missing) missing.remove();
+    },
+    error() {
+      syncToggle();
+      const reversed = from.value && through.value && from.value > through.value;
+      const invalid = [from, through].some(c => c.validity && c.validity.badInput);
+      for (const c of [from, through]) {
+        c.setAttribute('aria-invalid', reversed || (c.validity && c.validity.badInput) ? 'true' : 'false');
+      }
+      if (invalid) return 'Enter a complete date.';
+      return reversed ? 'Through must be on or after From.' : '';
+    },
+    include(record) {
+      return (!publisher.value || record.source === publisher.value) &&
+        (!from.value || record.date >= from.value) &&
+        (!through.value || record.date <= through.value);
+    }
+  };
+}
+
 function catalog(panel, entries, reports) {
   const host = panel.querySelector('.catalog');
   host.replaceChildren();
@@ -851,10 +908,25 @@ function catalog(panel, entries, reports) {
   search.placeholder = reports ? 'Search reporting' : panel.id === 'all' ? 'Search all records' : 'Search ' + panel.id;
   search.setAttribute('aria-label', search.placeholder);
   const type = element('select', '');
-  type.setAttribute('aria-label', reports ? 'Filter by topic' : 'Filter by type');
-  type.add(new Option(reports ? 'All topics' : 'All types', ''));
+  const byTopic = historicalSite && panel.id === 'all' && !reports && entries.some(r => r.automated);
+  type.setAttribute('aria-label', byTopic ? 'Filter by topic or type' : reports ? 'Filter by topic' : 'Filter by type');
+  type.add(new Option(byTopic ? 'Topics & types' : reports ? 'All topics' : 'All types', ''));
+  function group(label) {
+    const section = element('optgroup', '');
+    section.label = label;
+    type.append(section);
+    return section;
+  }
+  if (byTopic) {
+    const topics = group('Recent topics');
+    // Keep the selection stable even when the last link in a topic ages out.
+    for (const topic of [...subjects.keys()].sort((a,b) => a.localeCompare(b, 'en'))) {
+      topics.append(new Option(topic, 'topic:' + topic));
+    }
+  }
   const types = new Set(entries.map(r => r.type.split(' · ').pop()));
-  Array.from(types).sort().forEach(value => type.add(new Option(value, value)));
+  const choices = byTopic ? group('Record types') : type;
+  Array.from(types).sort().forEach(value => choices.append(new Option(value, value)));
   const order = element('select', '');
   order.setAttribute('aria-label', 'Sort by date');
   order.add(new Option('Newest first', 'desc'));
@@ -867,12 +939,18 @@ function catalog(panel, entries, reports) {
   reset.addEventListener('click', () => {
     search.value = '';
     type.value = '';
+    const missing = type.querySelector('.missing-type');
+    if (missing) missing.remove();
     order.value = 'desc';
+    if (filters) filters.reset();
     render();
     search.focus();
   });
   tools.append(search, type, order, reset);
-  host.append(tools, count, list);
+  host.append(tools);
+  const filters = historicalSite && panel.id === 'all' && !reports
+    ? recordFilters(host, entries, render) : null;
+  host.append(count, list);
   const facets = frozen && reports && frozen.filters(tools, entries);
 
   const view = indexView && indexView.mount(panel, entries, reports, count, render);
@@ -894,8 +972,18 @@ function catalog(panel, entries, reports) {
   function render(extend) {
     if (extend !== true) limit = 30;
     const query = normalize(search.value);
+    const error = filters && filters.error();
+    if (error) {
+      count.textContent = error;
+      list.replaceChildren();
+      more.hidden = true;
+      return;
+    }
     const matches = indexed.filter(({record, text}) =>
-      (!type.value || record.type.split(' · ').pop() === type.value) &&
+      (!filters || filters.include(record)) &&
+      (!type.value || (type.value.startsWith('topic:')
+        ? record.automated && record.topic === type.value.slice(6)
+        : record.type.split(' · ').pop() === type.value)) &&
       (!facets || facets(record)) && (!view || view.include(record)) && text.includes(query)).map(item => item.record);
     if (order.value === 'asc') matches.reverse();
     if (pages) {
@@ -913,6 +1001,9 @@ function catalog(panel, entries, reports) {
     count.textContent = filtered && showing === matches.length
       ? showing + ' matching' + noun
       : 'Showing ' + showing + ' of ' + matches.length.toLocaleString('en-US') + (filtered ? ' matching' : '') + noun;
+    if (!matches.length && filters && !indexedLinks.length) {
+      count.textContent += '. Select Reset to see the historical archive.';
+    }
     more.textContent = 'Show ' + Math.min(30, matches.length - showing) + ' more';
     more.hidden = matches.length <= limit;
     if (view) return view.show(list, matches.slice(0, limit), entries.length);
@@ -1384,6 +1475,7 @@ const subjects = new Map([
   ['eDiscovery','news'], ['Security','security'], ['New capabilities','models']
 ]);
 const staleAfter = 8 * 3600000;
+let lastItems = [], expiryTimer;
 const indexStatus = document.getElementById('index-status');
 
 function indexCount() {
@@ -1428,18 +1520,29 @@ function validateIndex(data, now) {
 }
 
 function updateLinks(rows) {
+  const selector = '.tools input,.tools select,.record-publisher,.record-from,.record-through';
   const remembered = panels.slice(1).map(panel => {
-    const controls = [...panel.querySelectorAll('.tools input,.tools select')];
+    const controls = [...panel.querySelectorAll(selector)];
     return {panel, values:controls.map(c=>c.value), focus:controls.indexOf(document.activeElement)};
   });
   if (reader.open) reader.close();
   indexedLinks = rows;
   renderCatalogs();
   for (const {panel,values,focus} of remembered) {
-    const controls = [...panel.querySelectorAll('.tools input,.tools select')];
+    const controls = [...panel.querySelectorAll(selector)];
     controls.forEach((control,i) => {
       if (values[i] === undefined) return;
-      if (control.tagName !== 'SELECT' || [...control.options].some(o=>o.value===values[i])) control.value = values[i];
+      if (control.tagName === 'SELECT' && ![...control.options].some(o=>o.value===values[i])) {
+        // An empty feed must not silently broaden a saved search, even on recovery.
+        const publisher = control.className === 'record-publisher';
+        if (!publisher && control !== panel.querySelector('.tools select')) return;
+        const label = publisher ? values[i] : values[i].replace(/^topic:/, '');
+        const missing = new Option(label + ' (unavailable)', values[i]);
+        missing.className = publisher ? 'missing-publisher' : 'missing-type';
+        if (values[i].startsWith('topic:')) control.setAttribute('aria-label', 'Filter by topic or type');
+        control.add(missing);
+      }
+      control.value = values[i];
     });
     if (controls[0]) controls[0].dispatchEvent(new Event('input',{bubbles:true}));
     if (focus >= 0) controls[focus].focus({preventScroll:true});
@@ -1449,7 +1552,29 @@ function updateLinks(rows) {
   publicArchive.render();
 }
 
+// Compare validated items in feed order, including the full timestamp before
+// projection to a calendar date. Same-issue replay checks still use exact bytes.
+function sameLinks(items) {
+  return items.length === lastItems.length && items.every((item, i) => {
+    const old = lastItems[i];
+    return item.url === old.url && item.title === old.title && item.date === old.date &&
+      item.publisher === old.publisher && item.topic === old.topic;
+  });
+}
+
+function expireLinks() {
+  if (indexState === 'ready' && Date.now() - lastCheck >= staleAfter) archiveOnly();
+}
+
+function scheduleExpiry() {
+  clearTimeout(expiryTimer);
+  expiryTimer = setTimeout(expireLinks, Math.max(0, lastCheck + staleAfter - Date.now()));
+  expiryTimer.unref?.(); // Allow offline Node checks to exit.
+}
+
 function archiveOnly() {
+  clearTimeout(expiryTimer);
+  lastItems = [];
   if (indexState !== 'unavailable') {
     indexState = 'unavailable';
     updateLinks([]);
@@ -1457,6 +1582,8 @@ function archiveOnly() {
   indexStatus.textContent = 'Recent links unavailable · Historical records available';
 }
 async function refreshLinks() {
+  // Background timers can be suspended. Remove expired links before any await.
+  expireLinks();
   const id = ++sequence;
   if (pending) pending.abort();
   const controller = pending = new AbortController();
@@ -1472,10 +1599,13 @@ async function refreshLinks() {
     const data = JSON.parse(text);
     const {rows,checked,issued} = validateIndex(data, Date.now());
     if (issued === lastIssue && lastBody !== text) throw Error();
-    const changed = indexState !== 'ready' || lastBody !== text || indexedLinks.length !== rows.length;
+    const changed = indexState !== 'ready' || !sameLinks(data.items);
     lastCheck = checked;
     indexState = 'ready';
     if (changed) updateLinks(rows);
+    else if (!archiveView()) document.getElementById('issue-date').textContent = dateFormat.format(checked);
+    lastItems = data.items;
+    scheduleExpiry();
     lastIssue = issued;
     lastBody = text;
     indexStatus.textContent = rows.length+(rows.length === 1 ? ' recent link' : ' recent links')+' · Checked '+clockFormat.format(checked)+
@@ -1489,7 +1619,7 @@ async function refreshLinks() {
 }
 refreshLinks();
 setInterval(refreshLinks, 5*60000);
-setInterval(()=>{ if (lastCheck && Date.now()-lastCheck >= staleAfter) archiveOnly(); },30000);
+setInterval(expireLinks, 30000);
 window.addEventListener('pagehide',()=>{ ++sequence; if (pending) pending.abort(); archiveOnly(); });
 window.addEventListener('pageshow',event=>{ if (event.persisted) refreshLinks(); });
 document.addEventListener('visibilitychange',()=>{ if (!document.hidden) refreshLinks(); });
