@@ -1266,3 +1266,45 @@ body[data-loading=true] .research::after { content: "Loading the Research Indexâ
 }
 
 #details .about:focus-visible { outline: 2px solid #ffd888; outline-offset: -3px; }
+
+.note-card .record-share {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin: 0 0 16px;
+  font: 14px/1.4 var(--sans);
+}
+.record-share:empty { display: none; }
+.record-share .copy-record {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--green);
+  font-weight: 600;
+}
+.record-share .copy-record[aria-busy=true] { cursor: progress; }
+.record-share span { flex: 1 1 12rem; min-width: 0; }
+.record-share .copy-status { flex-basis: 100%; font-weight: 600; }
+.record-share .copy-status:empty { flex: 0 0 0; }
+.record-share .record-link {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px;
+  color: var(--ink);
+  background: #fffaf0;
+  border: 1px solid var(--green);
+  font: 16px/1.4 var(--sans);
+  user-select: text;
+}
+#record-notice {
+  padding: 18px;
+  margin: 16px 0;
+  border-left: 3px solid #edcd92;
+  background: #12232f;
+  color: #fff8ec;
+}
+#record-notice a, #record-notice button { color: #edcd92; margin-right: 16px; }
+#record-notice p { margin: 0 0 8px; }

@@ -439,10 +439,11 @@ const researchIndex = (() => {
     return button;
   }
 
-  function openDesk(rows, index, trigger) {
+  function openDesk(rows, index, trigger, backLabel) {
     const record = document.getElementById('record');
     const top = element('div', '', 'desk-bar');
     const back = action(publicArchive.overviewTitle(rows) ? 'Back to Overview' : historicalSite && rows === publicArchive.picks ? 'Back to selections' : 'Back to Ledger', () => reader.close(), 'close-desk');
+    if (backLabel) back.textContent = backLabel;
     top.append(element('span', 'Study desk'), back);
     const layout = desk(rows, index);
     record.replaceChildren(top, layout);
@@ -450,7 +451,8 @@ const researchIndex = (() => {
     pager.hidden = true;
     pager.replaceChildren();
     // Also establish a return target for pointer clicks in Safari.
-    trigger.focus({preventScroll: true});
+    trigger?.focus({preventScroll: true});
+    if (trigger) deskAddress(rows[index], trigger);
     reader.showModal();
     reader.scrollTop = 0;
     record.querySelector('#headline').focus({preventScroll: true});
@@ -458,6 +460,7 @@ const researchIndex = (() => {
     reader.addEventListener('close', () => {
       if (!reader.open && record.contains(layout)) record.replaceChildren();
     }, {once: true});
+    return layout;
   }
 
   function centerSelection(drawer) {
@@ -495,6 +498,7 @@ const researchIndex = (() => {
       const heading = element('h3', '');
       heading.tabIndex = -1;
       const trigger = action(r.title, event => openDesk(rows, index, event.currentTarget));
+      trigger.record = r;
       trigger.setAttribute('aria-haspopup', 'dialog');
       heading.append(trigger);
       citationCell.append(heading, publisherLink(r));
@@ -532,6 +536,12 @@ const researchIndex = (() => {
   function desk(rows, initial) {
     const inReader = initial !== undefined;
     const layout = element('div', '', 'study-desk');
+    layout.deskRows = rows;
+    layout.selectRecord = i => {
+      if (!Number.isInteger(i) || i < 0 || i >= rows.length) return;
+      select(i);
+      centerSelection(drawer);
+    };
     const drawer = element('div', '', 'drawer');
     drawer.setAttribute('role', 'group');
     drawer.setAttribute('aria-label', 'Choose a reference');
@@ -540,6 +550,7 @@ const researchIndex = (() => {
     content.setAttribute('aria-live', 'polite');
     content.setAttribute('aria-atomic', 'true');
     const page = element('span', '');
+    const share = element('div', '', 'record-share');
     let active = 0;
     const buttons = rows.map((r, i) => {
       const button = action('', () => {
@@ -556,10 +567,69 @@ const researchIndex = (() => {
     });
     function select(i) {
       active = (i + rows.length) % rows.length;
+      layout.missingKey = null;
       buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(j === active)));
       display(rows[active]);
     }
+    function shareRecord(r) {
+      share.replaceChildren();
+      if (r.report || typeof recordHref !== 'function') return;
+      const hint = element('span', r.automated
+        ? 'Works while this record is in the index.' : 'Link to this historical record.');
+      const status = element('span', '', 'copy-status');
+      status.setAttribute('role', 'status');
+      const button = action('Copy link', async () => {
+        if (!current() || button.getAttribute('aria-busy') === 'true') return;
+        const url = typeof recordHref === 'function' && recordHref(r);
+        const unavailable = 'This record link is unavailable.';
+        share.querySelector('input')?.remove();
+        if (!url) {
+          status.textContent = unavailable;
+          return;
+        }
+        const focus = document.activeElement;
+        button.setAttribute('aria-busy', 'true');
+        status.textContent = 'Copying…';
+        let copied = false;
+        try {
+          await navigator.clipboard.writeText(url);
+          copied = true;
+        } catch {
+          // Clipboard access can be absent or denied. Offer manual selection below.
+        }
+        button.removeAttribute('aria-busy');
+        if (!current()) return;
+        if (typeof recordHref !== 'function' || recordHref(r) !== url) {
+          status.textContent = unavailable;
+        } else if (copied) {
+          status.textContent = 'Link copied.';
+        } else {
+          status.textContent = 'Copy the link below manually.';
+          const field = element('input', '', 'record-link');
+          field.type = 'text';
+          field.readOnly = true;
+          field.value = url;
+          field.setAttribute('aria-label', 'Link to this record');
+          field.addEventListener('focus', () => field.select());
+          share.append(field);
+          if (document.activeElement === focus) {
+            field.focus();
+            field.select();
+          }
+        }
+      }, 'copy-record');
+      button.setAttribute('aria-description', hint.textContent);
+      // Selection, refresh or dismissal may occur during a clipboard prompt.
+      function current() {
+        return share.querySelector('button') === button && button.isConnected !== false &&
+          (!inReader || reader.open);
+      }
+      share.append(button, hint, status);
+    }
     function display(r, linked = false) {
+      layout.currentRecord = r;
+      if (inReader && reader.open && layout.isConnected) deskAddress(r, false);
+      shareRecord(r);
       const label = element('div', '', 'call-number');
       label.append(element('span', subject(r) || r.type),
         element('span', r.report ? r.report.id + (frozen ? '' : ' · Rev. ' + r.report.revision) : r.id));
@@ -609,12 +679,20 @@ const researchIndex = (() => {
       page.textContent = (active + 1) + ' of ' + rows.length;
     }
     const nav = element('div', '', 'desk-nav');
+    layout.unavailable = token => {
+      layout.currentRecord = null;
+      layout.missingKey = token;
+      buttons.forEach(b => b.setAttribute('aria-pressed','false'));
+      share.replaceChildren();
+      page.textContent = '';
+      content.replaceChildren(element('p', 'This record is unavailable. Choose another reference.'));
+    };
     function move(step) {
-      select(active + step);
+      select(layout.missingKey ? (step > 0 ? 0 : rows.length - 1) : active + step);
       centerSelection(drawer);
     }
     if (rows.length > 1) nav.append(action('← Previous', () => move(-1)), page, action('Next →', () => move(1)));
-    paper.append(content, nav);
+    paper.append(content, share, nav);
     if (inReader) {
       const aside = element('div', '', 'desk-index');
       const header = element('h3', publicArchive.overviewTitle(rows) || (historicalSite && rows === publicArchive.picks ? 'In this selection' : 'In this ledger'));
@@ -751,6 +829,194 @@ const tabs = Array.from(tabList.querySelectorAll('[role="tab"]'));
 const panels = tabs.map(tab => document.getElementById(tab.getAttribute('aria-controls')));
 const nameplate = document.getElementById('nameplate');
 const reader = document.querySelector('dialog');
+// Call prepare with the current validated reader objects after each replacement.
+// Tokens identify links, not the feed position or a particular headline revision.
+function createRecordKeys() {
+  let active = new WeakMap();
+  const archiveId = /^(?:NEW|MOD|SEC|LEG)-[0-9]{3}$/;
+  const valid = token => typeof token === 'string' &&
+    (/^r-[0-9a-f]{64}$/.test(token) || (token.startsWith('a-') && archiveId.test(token.slice(2))));
+  const historical = row => row && !row.automated && typeof row.id === 'string' && archiveId.test(row.id)
+    ? 'a-' + row.id : null;
+  // The validated publisher label cannot contain a newline. Preserve path case.
+  // A publisher can reuse a URL for a new entry. Bind the full feed timestamp.
+  const identity = row => row.source + '\n' + row.source_url.replace(/\/$/, '') + '\n' + row.feedTime;
+
+  function register(map, entries) {
+    const seen = new Set(), ambiguous = new Set();
+    for (const {token} of entries) {
+      if (seen.has(token)) ambiguous.add(token);
+      seen.add(token);
+    }
+    for (const entry of entries) map.set(entry.row, ambiguous.has(entry.token) ? null : entry);
+  }
+
+  async function prepare(rows) {
+    // Invalidate withdrawn references immediately. A slower previous digest can
+    // only finish populating its own discarded map.
+    const map = active = new WeakMap();
+    const history = [], links = [];
+    for (const row of rows) {
+      const token = historical(row);
+      if (token) history.push({row, token});
+      else if (row?.automated === true) links.push(row);
+    }
+    register(map, history);
+    if (!links.length) return;
+    try {
+      const subtle = globalThis.crypto?.subtle;
+      if (!subtle?.digest || typeof TextEncoder !== 'function') return;
+      const encoder = new TextEncoder();
+      const entries = await Promise.all(links.map(async row => {
+        const input = identity(row);
+        const bytes = new Uint8Array(await subtle.digest('SHA-256', encoder.encode(input)));
+        if (bytes.length !== 32) throw Error();
+        const token = 'r-' + Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+        return {row, input, token};
+      }));
+      register(map, entries);
+    } catch {
+      // An incomplete batch cannot establish uniqueness. Search remains available.
+    }
+  }
+
+  function key(row) {
+    const entry = active.get(row);
+    if (entry === undefined) return historical(row);
+    if (!entry) return null;
+    if (entry.input === undefined) return historical(row) === entry.token ? entry.token : null;
+    return row.automated === true && typeof row.source_url === 'string' &&
+      identity(row) === entry.input ? entry.token : null;
+  }
+
+  function resolve(rows, token) {
+    if (!valid(token)) return null;
+    const live = token.startsWith('r-');
+    let match = null;
+    for (const row of rows) {
+      const current = key(row);
+      if (live && row?.automated === true && !current && active.get(row) !== null) return null;
+      if (current !== token) continue;
+      if (match) return null;
+      match = row;
+    }
+    return match;
+  }
+
+  return {prepare, key, resolve, valid};
+}
+let recordKeys = createRecordKeys();
+
+// Share only a validated record key. Filters and reading position stay in the tab.
+const recordRoute = () => /^#record(?:\/|$)/.test(location.hash);
+const recordNotice = document.getElementById('record-notice') || document.getElementById('warnings');
+let openedHash = '', returningTo = null, returnPoint;
+function recordHref(row) {
+  if (row.automated && (indexState !== 'ready' || Date.now() - lastCheck >= staleAfter)) return '';
+  const token = recordKeys.key(row);
+  if (!token || recordKeys.resolve(row.automated ? indexedLinks : records, token) !== row) return '';
+  return 'https://christophertempleton.com/ai-intelligence-tracker/#record/' + token;
+}
+
+function notice(message) {
+  recordNotice.hidden = !message;
+  recordNotice.replaceChildren();
+  if (message) {
+    recordNotice.append(element('p', message), jump('#all', 'Browse all records →'));
+    if (indexState === 'unavailable') recordNotice.append(action('Try again', refreshLinks));
+  }
+}
+
+function deskAddress(row, trigger) {
+  if (typeof history === 'undefined' || !historicalSite) return;
+  const url = recordHref(row);
+  if (!url) {
+    if (recordRoute()) {
+      openedHash = '';
+      history.replaceState(null, '', returningTo || '#overview');
+      returningTo = null;
+    }
+    return;
+  }
+  const hash = url.slice(url.indexOf('#'));
+  try {
+    if (trigger || !recordRoute()) {
+      returningTo = location.hash;
+      returnPoint = {token:recordKeys.key(row), top:trigger?.getBoundingClientRect?.().top,
+        y:window.scrollY, ledger:!!trigger?.record};
+      history.pushState({deskFrom: returningTo}, '', hash);
+    } else if (recordRoute() && hash !== location.hash) {
+      history.replaceState(history.state, '', hash);
+    }
+    openedHash = hash;
+  } catch { returningTo = null; } // The copy control still works with restricted history.
+}
+
+function restoreReadingPosition() {
+  const point = returnPoint, hash = location.hash;
+  returnPoint = null;
+  if (!point || typeof requestAnimationFrame !== 'function') return;
+  // Browsers may scroll to the tab fragment after dispatching popstate.
+  requestAnimationFrame(() => {
+    if (reader.open || location.hash !== hash) return;
+    const panel = panels.find(item => !item.hidden);
+    const target = point.ledger
+      ? [...(panel?.querySelectorAll('.ledger h3 button') || [])]
+        .find(b => recordKeys.key(b.record) === point.token)
+      : (archiveView() ? archives : panel)?.querySelector('#citation h2 button');
+    if (target && Number.isFinite(point.top)) {
+      target.focus({preventScroll:true});
+      window.scrollBy(0, target.getBoundingClientRect().top - point.top);
+    } else {
+      panel?.focus({preventScroll:true});
+      window.scrollTo(0, point.y);
+    }
+  });
+}
+
+function showLinkedRecord() {
+  if (!recordRoute() || !historicalSite) return;
+  const token = location.hash.slice('#record/'.length);
+  const recent = token.startsWith('r-');
+  const valid = recordKeys.valid(token);
+  if (valid && recent && indexState === 'checking') return notice('Looking up this record…');
+  const row = valid && recordKeys.resolve(recent ? indexedLinks : records, token);
+  if (!row || !recordHref(row)) {
+    openedHash = '';
+    if (reader.open) reader.close();
+    const waiting = valid && recent && indexState === 'unavailable';
+    notice(!valid ? 'This record link is invalid.' : waiting ?
+      'Recent links are unavailable. Try this record again after the next update.' :
+      'This record is unavailable. It may have expired or been withdrawn.');
+    recordNotice.focus({preventScroll:true});
+    recordNotice.scrollIntoView?.({block:'nearest'});
+    return;
+  }
+  notice('');
+  if (reader.open && reader.querySelector('.study-desk')?.currentRecord === row) return;
+  if (reader.open) reader.close();
+  openedHash = location.hash;
+  const layout = indexView.openDesk([row], 0, null);
+  if (layout) {
+    const header = layout.querySelector('.desk-index h3');
+    if (header) header.textContent = 'Shared record';
+    const back = reader.querySelector('.close-desk');
+    if (back) back.textContent = 'All records';
+  }
+}
+
+reader.addEventListener('close', () => {
+  if (reader.open || !openedHash || location.hash !== openedHash) return;
+  openedHash = '';
+  if (returningTo !== null) {
+    history.back();
+  } else {
+    history.replaceState(null, '', '#all');
+    showPanel();
+    document.getElementById('tab-all').focus({preventScroll:true});
+  }
+});
+
 
 const archives = document.getElementById('archives');
 const details = document.getElementById('details');
@@ -777,11 +1043,25 @@ const clockFormat = new Intl.DateTimeFormat('en-US', {
 const topics = {security: 'Security', models: 'Models', legislation: 'Legislation',
   news: 'News', ediscovery: 'eDiscovery', leadership: 'Leadership'};
 let snapshot, clocks, loadError = false;
-const archiveView = () => /^#archives(?:\/|$)/.test(location.hash);
+const archiveView = () => /^#archives(?:\/|$)/.test(recordRoute() ? returningTo : location.hash);
 
 // The URL is the source of truth for direct links, reloads and browser history.
 function showPanel() {
-  const selected = Math.max(0, tabs.findIndex(tab => tab.hash === location.hash));
+  const linked = recordRoute();
+  if (linked && reader.open && openedHash === location.hash) return;
+  if (!linked && returningTo === location.hash) {
+    returningTo = null;
+    openedHash = '';
+    if (reader.open) reader.close();
+    notice('');
+    restoreReadingPosition();
+    return;
+  }
+  returningTo = null;
+  openedHash = '';
+  notice('');
+  const target = linked ? '#all' : location.hash;
+  const selected = Math.max(0, tabs.findIndex(tab => tab.hash === target));
   const past = archiveView();
   tabs.forEach((tab, index) => {
     const active = selected === index;
@@ -797,6 +1077,7 @@ function showPanel() {
     (past ? 'The Overview Archives' : selected ? tabs[selected].textContent : nameplate.textContent) + ' · AI Tracker';
   renderEdition();
   window.scrollTo(0, 0);
+  if (linked) showLinkedRecord();
 }
 
 function selectTab(tab) {
@@ -843,8 +1124,16 @@ tabList.addEventListener('keydown', event => {
   selectTab(tabs[target]);
 });
 
-window.addEventListener('hashchange', showPanel);
-window.addEventListener('popstate', showPanel);
+// One browser traversal can emit both events for the same fragment.
+let traversed;
+window.addEventListener('hashchange', () => {
+  if (traversed !== location.href) showPanel();
+  traversed = undefined;
+});
+window.addEventListener('popstate', () => {
+  traversed = location.href;
+  showPanel();
+});
 
 let indexedLinks = [], indexState = 'checking';
 let lastCheck = 0, lastIssue = 0, lastBody = '', pending, sequence = 0;
@@ -902,7 +1191,7 @@ function normalize(text) {
   return text.toLowerCase().replace(/[’‘]/g, "'").replace(/[,·]/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-function recordFilters(host, entries, render) {
+function recordFilters(host, entries, render, dates) {
   const group = element('div', '', 'record-filters');
   group.setAttribute('role', 'group');
   group.setAttribute('aria-label', 'Publisher and date range');
@@ -918,9 +1207,11 @@ function recordFilters(host, entries, render) {
   for (const name of [...sources].sort((a,b) => a.localeCompare(b, 'en'))) {
     publisher.add(new Option(name, name));
   }
-  const from = field('From', element('input', '', 'record-from'));
-  const through = field('Through', element('input', '', 'record-through'));
-  from.type = through.type = 'date';
+  // An incomplete native date cannot be reconstructed from its empty value.
+  const from = field('From', dates[0] || element('input', '', 'record-from'));
+  const through = field('Through', dates[1] || element('input', '', 'record-through'));
+  if (!dates[0]) from.type = 'date';
+  if (!dates[1]) through.type = 'date';
   group.addEventListener('input', render);
   group.id = 'all-record-filters';
   const toggle = action('Publisher & dates', () => {
@@ -961,6 +1252,7 @@ function recordFilters(host, entries, render) {
 
 function catalog(panel, entries, reports) {
   const host = panel.querySelector('.catalog');
+  const dates = ['.record-from','.record-through'].map(s => host.querySelector(s));
   host.replaceChildren();
   const indexed = entries.map(record => ({
     record,
@@ -1014,7 +1306,7 @@ function catalog(panel, entries, reports) {
   tools.append(search, type, order, reset);
   host.append(tools);
   const filters = historicalSite && panel.id === 'all' && !reports
-    ? recordFilters(host, entries, render) : null;
+    ? recordFilters(host, entries, render, dates) : null;
   host.append(count, list);
   const facets = frozen && reports && frozen.filters(tools, entries);
 
@@ -1027,6 +1319,11 @@ function catalog(panel, entries, reports) {
     view.focus(0);
   });
   let limit = 30;
+  panel.readingLimit = () => limit;
+  panel.resumeList = (previous, key) => {
+    limit = Math.max(limit, previous || 30);
+    render(true, key);
+  };
   more.addEventListener('click', () => {
     const start = limit;
     limit += 30;
@@ -1034,7 +1331,7 @@ function catalog(panel, entries, reports) {
     if (view) view.focus(start);
     else if (list.children[start]) list.children[start].querySelector('h3').focus();
   });
-  function render(extend) {
+  function render(extend, anchor) {
     if (extend !== true) limit = 30;
     const query = normalize(search.value);
     const error = filters && filters.error();
@@ -1051,6 +1348,10 @@ function catalog(panel, entries, reports) {
         : record.type.split(' · ').pop() === type.value)) &&
       (!facets || facets(record)) && (!view || view.include(record)) && text.includes(query)).map(item => item.record);
     if (order.value === 'asc') matches.reverse();
+    if (anchor) {
+      const at = matches.findIndex(row => recordKeys.key(row) === anchor);
+      if (at >= limit) limit = 30 * Math.ceil((at + 1) / 30);
+    }
     if (pages) {
       const start = pages.offset(matches.length, extend !== true);
       const rows = matches.slice(start, start + limit);
@@ -1518,10 +1819,6 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(updateStatus, 30000);
 }
-renderCatalogs();
-showPanel();
-if (!historicalSite) loadReports();
-
 // Automated source links are independent of the manually curated Overview.
 const sourcePaths = new Map([
   ['OpenAI News', 'openai.com/index/'],
@@ -1599,7 +1896,7 @@ function indexCount() {
     ' recent · ' + records.length + ' archived';
 }
 
-function validateIndex(data, now) {
+function validateIndex(data, now, cutoff) {
   const exact = (obj, keys) => obj && Object.keys(obj).sort().join(',') === keys;
   const stamp = value => {
     const ms = Date.parse(value);
@@ -1611,6 +1908,7 @@ function validateIndex(data, now) {
       data.responding < 0 || data.responding > sourcePaths.size) throw Error();
   const checked = stamp(data.checked);
   const issued = stamp(data.issued);
+  if (cutoff !== undefined && issued <= stamp(cutoff)) throw Error();
   if (issued < checked || issued > now + 60000 || issued < lastIssue) throw Error();
   if (checked > now + 60000 || checked < lastCheck) throw Error();
   if (now - checked >= staleAfter) throw expiredIndex;
@@ -1629,26 +1927,41 @@ function validateIndex(data, now) {
     prior = time;
     seen.add(url);
     return {automated:true, id:'L-'+String(i+1).padStart(3,'0'), category:subjects.get(topic), topic,
-      type:'Source link', date:date.slice(0,10), title, source:publisher, source_url:url};
+      type:'Source link', date:date.slice(0,10), feedTime:date, title, source:publisher, source_url:url};
   });
   return {rows,checked,issued};
 }
 
-function updateLinks(rows) {
+function updateLinks(rows, nextKeys = createRecordKeys()) {
   clearTimeout(priorityTimer);
   priorityPositions = null;
+  const desk = reader.open && reader.querySelector('.study-desk');
+  const chosen = desk && recordKeys.key(desk.currentRecord);
+  const backLabel = chosen && reader.querySelector('.close-desk')?.textContent;
+  const drawer = chosen && desk.deskRows.map(recordKeys.key);
+  const scroll = reader.scrollTop;
   const selector = '.tools input,.tools select,.record-publisher,.record-from,.record-through';
   const remembered = panels.slice(1).map(panel => {
     const controls = [...panel.querySelectorAll(selector)];
-    return {panel, values:controls.map(c=>c.value), focus:controls.indexOf(document.activeElement)};
+    const inline = panel.querySelector('.study-desk');
+    const inlineKey = inline && lastIssue && !panel.hidden &&
+      (inline.missingKey || recordKeys.key(inline.currentRecord));
+    const anchor = !panel.hidden && chosen || inlineKey;
+    const trigger = !panel.hidden && [...panel.querySelectorAll('.ledger h3 button')]
+      .find(b => b === document.activeElement || (anchor && recordKeys.key(b.record) === anchor));
+    return {panel, values:controls.map(c=>c.value), focus:controls.indexOf(document.activeElement),
+      limit:panel.readingLimit?.(), inlineKey, anchor:trigger ? recordKeys.key(trigger.record) : anchor,
+      top:trigger?.getBoundingClientRect?.().top, focused:trigger && trigger===document.activeElement};
   });
   if (reader.open) reader.close();
+  recordKeys = nextKeys;
   indexedLinks = rows;
   renderCatalogs();
-  for (const {panel,values,focus} of remembered) {
+  let returnButton;
+  for (const {panel,values,focus,limit,inlineKey,anchor,top,focused} of remembered) {
     const controls = [...panel.querySelectorAll(selector)];
     controls.forEach((control,i) => {
-      if (values[i] === undefined) return;
+      if (values[i] === undefined || control.validity?.badInput) return;
       if (control.tagName === 'SELECT' && ![...control.options].some(o=>o.value===values[i])) {
         // An empty feed must not silently broaden a saved search, even on recovery.
         const publisher = control.className === 'record-publisher';
@@ -1662,11 +1975,42 @@ function updateLinks(rows) {
       control.value = values[i];
     });
     if (controls[0]) controls[0].dispatchEvent(new Event('input',{bubbles:true}));
+    if (limit > 30 || anchor) panel.resumeList?.(limit,anchor);
+    if (inlineKey) {
+      const inline = panel.querySelector('.study-desk');
+      const index = inline?.deskRows.findIndex(row => recordKeys.key(row) === inlineKey);
+      if (index >= 0) inline.selectRecord(index);
+      else inline?.unavailable(inlineKey);
+    }
+    if (anchor && !panel.hidden) {
+      returnButton = [...panel.querySelectorAll('.ledger h3 button')]
+        .find(b => recordKeys.key(b.record) === anchor);
+      if (returnButton && Number.isFinite(top)) {
+        window.scrollBy(0, returnButton.getBoundingClientRect().top - top);
+      }
+      if (returnButton && focused) returnButton.focus({preventScroll:true});
+    }
     if (focus >= 0) controls[focus].focus({preventScroll:true});
   }
   document.body.dataset.loading = 'false';
   publicArchive.syncBook();
   publicArchive.render();
+  if (chosen) {
+    const available = rows.concat(records);
+    const kept = drawer.map(token => recordKeys.resolve(available,token)).filter(Boolean);
+    const index = kept.findIndex(row => recordKeys.key(row) === chosen);
+    if (index >= 0) {
+      returnButton?.focus({preventScroll:true});
+      const layout = indexView.openDesk(kept, index, null, backLabel);
+      if (backLabel === 'All records') {
+        const header = layout?.querySelector('.desk-index h3');
+        if (header) header.textContent = 'Shared record';
+      }
+      reader.scrollTop = scroll;
+      return;
+    }
+  }
+  if (recordRoute()) showLinkedRecord();
 }
 
 // Compare validated items in feed order, including the full timestamp before
@@ -1764,12 +2108,20 @@ async function refreshLinks() {
     if (id !== sequence) return;
     if (text.length > 300000) throw Error();
     const data = JSON.parse(text);
-    const {rows,checked,issued} = validateIndex(data, Date.now());
+    const cutoff = document.querySelector('meta[name="research-index-archive-cutoff"]');
+    const {rows,checked,issued} = validateIndex(data, Date.now(), cutoff?.content);
     if (issued === lastIssue && lastBody !== text) throw Error();
     const changed = indexState !== 'ready' || !sameLinks(data.items);
+    let nextKeys;
+    if (changed) {
+      nextKeys = createRecordKeys();
+      await nextKeys.prepare(rows.concat(records));
+      if (id !== sequence) return;
+      if (Date.now() - checked >= staleAfter) return archiveOnly(true);
+    }
     lastCheck = checked;
     indexState = 'ready';
-    if (changed) updateLinks(rows);
+    if (changed) updateLinks(rows, nextKeys);
     else {
       if (text !== lastBody) showPriorities(null);
       if (!archiveView()) document.getElementById('issue-date').textContent = dateFormat.format(checked);
@@ -1794,6 +2146,10 @@ async function refreshLinks() {
     if (id === sequence) pending = null;
   }
 }
+recordKeys.prepare(records);
+renderCatalogs();
+showPanel();
+if (!historicalSite) loadReports();
 refreshLinks();
 setInterval(refreshLinks, 5*60000);
 setInterval(expireLinks, 30000);
