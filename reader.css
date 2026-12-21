@@ -1243,3 +1243,26 @@ body[data-loading=true] .research::after { content: "Loading the Research Indexâ
 #edition .overview-quiet h2 { margin-bottom: 10px; font: 28px/1.2 Georgia, serif; }
 #edition .overview-quiet p { display: inline; }
 #edition .overview-quiet a { color: #edcd92; text-decoration: underline; }
+
+#index-status { font-variant-numeric: tabular-nums; text-wrap: balance; }
+#index-status[data-coverage=partial], #index-status[data-coverage=archive] { color: #ffd888; }
+.index-timing { border-bottom: 1px solid var(--rule); padding-bottom: 6px; }
+.index-timing h2 { font: 22px/1.2 Georgia, serif; color: var(--green); }
+.index-timing p { font-size: 14px; }
+#index-times:not([hidden]) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 12px 0;
+  font: 14px/1.5 var(--sans);
+  font-variant-numeric: tabular-nums;
+}
+#index-times dt { color: #edcd92; }
+#index-times dd { margin: 0; overflow-wrap: anywhere; }
+#index-times time { white-space: normal; }
+@media (max-width: 400px) {
+  #index-times:not([hidden]) { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  #index-times dd { margin-bottom: 6px; }
+}
+
+#details .about:focus-visible { outline: 2px solid #ffd888; outline-offset: -3px; }

@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f7efdc">
   <title>The Overview · AI Tracker</title>
-  <link rel="stylesheet" href="reader.css?v=priority1">
+  <link rel="stylesheet" href="reader.css?v=freshness1">
   <script defer src="archive.js"></script>
   
   
-  <script defer src="reader.js?v=priority1"></script>
+  <script defer src="reader.js?v=freshness1"></script>
   <link rel="canonical" href="https://ChristopherTempleton.com/ai-intelligence-tracker/">
   <meta property="og:site_name" content="ChristopherTempleton.com">
   <meta property="og:title" content="AI Intelligence Tracker · ChristopherTempleton.com">
@@ -28,14 +28,26 @@
     <strong><a href="#all">Research Index →</a></strong>
     <span id="index-status" role="status">Checking recent links…</span>
     <details id="details">
-      <summary>About the index</summary>
-      <div class="about">
+      <summary id="about-title">About the index</summary>
+      <div class="about" tabindex="0" role="region" aria-labelledby="about-title">
         <div class="bulletin" hidden>
           <div id="clocks"></div>
           <button type="button" id="refresh">Refresh</button>
         </div>
         <p id="selection-count"></p>
-        <p>The index checks ten feeds every six hours. Coverage is partial. The Overview automatically ranks up to five Priority links using headlines, sources and feed dates from the past five days. Publisher claims have not been independently verified. Latest by section shows the newest feed entry in each section and is available when rankings are missing. The 2014–2025 archive contains handpicked highlights.</p>
+        <section class="index-timing" aria-labelledby="coverage-title" hidden>
+          <h2 id="coverage-title">Feed coverage</h2>
+          <p id="coverage-note">Checking recent links…</p>
+          <dl id="index-times" hidden>
+            <dt>Feeds checked</dt><dd id="feed-checked"></dd>
+            <dt>Check age</dt><dd id="feed-age"></dd>
+            <dt>Index issued</dt><dd id="feed-issued"></dd>
+            <dt>Links expire</dt><dd id="feed-expiry"></dd>
+          </dl>
+          <p><strong>Next check</strong> · This page checks for a published index every five minutes and when you return to the tab. Feed collection is scheduled every six hours. Updates can arrive later.</p>
+          <p>Recent links disappear eight hours after the feed check or if the index cannot be verified. Historical records remain searchable.</p>
+        </section>
+        <p>The Overview automatically ranks up to five Priority links using headlines, sources and feed dates from the past five days. Publisher claims have not been independently verified. Latest by section shows the newest feed entry in each section and is available when rankings are missing. The 2014–2025 archive contains handpicked highlights.</p>
         <p>In All records, combine a search with a topic or record type, publisher and date range. Both end dates are included. Recent links show publisher headlines, automatic topics and feed dates. Topic assignments can be wrong. A feed date can differ from the date of the event. Historical entries use catalog dates.</p>
         <p>AI Intelligence Tracker by <a href="https://ChristopherTempleton.com/">Christopher Templeton</a></p>
       </div>

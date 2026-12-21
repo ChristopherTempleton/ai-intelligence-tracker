@@ -1544,6 +1544,53 @@ let lastItems = [], expiryTimer;
 let priorityPositions = null, priorityTimer;
 const priorityLife = 5 * 86400000;
 const indexStatus = document.getElementById('index-status');
+const coverageNote = document.getElementById('coverage-note');
+const indexTimes = document.getElementById('index-times');
+// Cached HTML and script versions can differ during a rollout. The timing
+// panel is optional and must never determine whether the index is usable.
+const timingPanel = document.querySelector('.index-timing');
+const hasTiming = timingPanel && coverageNote && indexTimes &&
+  ['feed-age','feed-checked','feed-issued','feed-expiry'].every(id => document.getElementById(id));
+if (hasTiming) {
+  timingPanel.hidden = false;
+  const summary = details.querySelector('summary');
+  if (summary) summary.textContent = 'About & timing';
+}
+const exactClock = new Intl.DateTimeFormat('en-US', {
+  month:'short', day:'numeric', year:'numeric', hour:'2-digit', minute:'2-digit',
+  second:'2-digit', hourCycle:'h23', timeZoneName:'short', timeZone:'UTC'
+});
+const expiredIndex = new Error('Expired index');
+
+function updateCheckAge() {
+  if (!hasTiming) return;
+  const minutes = Math.max(0, Math.floor((Date.now() - lastCheck) / 60000));
+  const age = minutes < 1 ? 'Under a minute' : minutes < 60 ? minutes + ' min'
+    : Math.floor(minutes / 60) + ' h ' + minutes % 60 + ' min';
+  const field = document.getElementById('feed-age');
+  if (field.textContent !== age) field.textContent = age;
+}
+
+function showCoverage(responding) {
+  const total = sourcePaths.size;
+  const partial = responding < total;
+  const count = indexedLinks.length;
+  const checked = new Date(lastCheck).toISOString().slice(11,16);
+  const status = count + ' recent' + (count === 1 ? ' link' : ' links') +
+    ' · Checked ' + checked + ' UTC · ' + (partial ? 'Partial ' : '') + responding + '/' + total + ' feeds';
+  indexStatus.dataset.coverage = partial ? 'partial' : 'all';
+  if (indexStatus.textContent !== status) indexStatus.textContent = status;
+  if (!hasTiming) return;
+  coverageNote.textContent = (partial ? 'Partial coverage. ' : '') +
+    responding + ' of ' + total + ' feeds responded at the last check. ' +
+    'A feed can respond without contributing a link.';
+  for (const [id, value] of [['feed-checked',lastCheck], ['feed-issued',lastIssue],
+      ['feed-expiry',lastCheck + staleAfter]]) {
+    document.getElementById(id).replaceChildren(timeLabel(new Date(value).toISOString().replace('.000Z', 'Z'), exactClock));
+  }
+  updateCheckAge();
+  indexTimes.hidden = false;
+}
 
 function indexCount() {
   if (indexState === 'checking') return 'Loading the Research Index…';
@@ -1565,7 +1612,8 @@ function validateIndex(data, now) {
   const checked = stamp(data.checked);
   const issued = stamp(data.issued);
   if (issued < checked || issued > now + 60000 || issued < lastIssue) throw Error();
-  if (checked > now + 60000 || now - checked >= staleAfter || checked < lastCheck) throw Error();
+  if (checked > now + 60000 || checked < lastCheck) throw Error();
+  if (now - checked >= staleAfter) throw expiredIndex;
   const seen = new Set();
   let prior = checked;
   const rows = data.items.map((item,i) => {
@@ -1632,8 +1680,10 @@ function sameLinks(items) {
 }
 
 function expireLinks() {
-  if (indexState === 'ready' && Date.now() - lastCheck >= staleAfter) archiveOnly();
-  else if (priorityPositions?.length) showPriorities(priorityPositions);
+  if (indexState !== 'ready') return;
+  if (Date.now() - lastCheck >= staleAfter) return archiveOnly(true);
+  updateCheckAge();
+  if (priorityPositions?.length) showPriorities(priorityPositions);
 }
 
 // Only positions in the current, validated Index may become Overview links.
@@ -1681,14 +1731,20 @@ function scheduleExpiry() {
   expiryTimer.unref?.(); // Allow offline Node checks to exit.
 }
 
-function archiveOnly() {
+function archiveOnly(expired = false) {
   clearTimeout(expiryTimer);
   lastItems = [];
   if (indexState !== 'unavailable') {
     indexState = 'unavailable';
     updateLinks([]);
   }
-  indexStatus.textContent = 'Recent links unavailable · Historical records available';
+  indexStatus.dataset.coverage = 'archive';
+  indexStatus.textContent = 'Recent links unavailable · Archive only';
+  if (!hasTiming) return;
+  indexTimes.hidden = true;
+  for (const field of indexTimes.querySelectorAll('dd')) field.replaceChildren();
+  coverageNote.textContent = expired ? 'The feed check is at least eight hours old. Only historical records are shown.'
+    : 'No current feed check is available. Only historical records are shown.';
 }
 async function refreshLinks() {
   // Background timers can be suspended. Remove expired links before any await.
@@ -1722,18 +1778,17 @@ async function refreshLinks() {
     scheduleExpiry();
     lastIssue = issued;
     lastBody = text;
-    indexStatus.textContent = rows.length+(rows.length === 1 ? ' recent link' : ' recent links')+' · Checked '+clockFormat.format(checked)+
-      (data.responding < 10 ? ' · '+data.responding+'/10 feeds responding' : '');
+    showCoverage(data.responding);
     if (raw && rows.length) {
       // Re-evaluate even when a fresh collection has the same headlines.
       // An optional order can never invalidate the current searchable Index.
       const positions = await readPriorities(raw, controller.signal).catch(() => null);
       if (id !== sequence || indexState !== 'ready') return;
-      if (Date.now()-checked >= staleAfter) return archiveOnly();
+      if (Date.now()-checked >= staleAfter) return archiveOnly(true);
       showPriorities(controller.signal.aborted ? null : positions);
     }
-  } catch {
-    if (id === sequence) archiveOnly();
+  } catch (error) {
+    if (id === sequence) archiveOnly(error === expiredIndex);
   } finally {
     clearTimeout(timeout);
     if (id === sequence) pending = null;
