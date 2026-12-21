@@ -90,15 +90,15 @@ const academicEdition = (() => {
     const picks = issue.items.slice(0, spotlightLimit);
     const book = element('div', '', 'volume');
     const contents = element('section', '', 'cloth');
-    contents.setAttribute('aria-label', issue.latest ? 'Latest by section' : 'Contents');
+    contents.setAttribute('aria-label', issue.priority ? 'Priority links' : issue.latest ? 'Latest by section' : 'Contents');
     const label = element('div', '', 'binding');
-    const heading = element('h2', issue.latest ? 'Latest' : 'Contents');
+    const heading = element('h2', issue.priority ? 'Priority' : issue.latest ? 'Latest' : 'Contents');
     const size = issue.items.length;
     const range = size > picks.length ? '1–' + picks.length + ' of ' : '';
     const current = !historicalSite && issue === snapshot.editions[0] && !archiveView();
     const caption = historicalSite ? ' historical selections from the Research Index' : frozen ? ' provisional selections from the Research Index' : current ? (size === 1 ? ' article' : ' articles') + ' curated from the Research Index'
       : size === 1 ? ' selection' : ' selections';
-    heading.append(element('small', issue.latest ? 'Newest link in each section' : range + size + caption));
+    heading.append(element('small', issue.priority ? 'Ranked automatically' : issue.latest ? 'Newest link in each section' : range + size + caption));
     label.append(seal(), heading);
     contents.append(label);
     const leaf = element('div', '', 'leaf');
@@ -244,8 +244,14 @@ const publicArchive = (() => {
     feature.replaceChildren(subject, headline, reference,
       element('div', item.automated ? 'Publisher headline · Automatically indexed' : 'Historical record · Editorial title', 'evidence-note'), actions);
   }
-  let latest;
+  const preference = 'ai-tracker.overview';
+  let preferLatest = false;
+  try { preferLatest = sessionStorage.getItem(preference) === 'latest'; }
+  catch { /* Keep the choice in memory when storage is restricted. */ }
+  let latest, priority = null;
+
   function syncBook() {
+    priority = null;
     // Index rows arrive in descending feed-date order.
     const seen = new Set();
     const items = indexedLinks.filter(row => {
@@ -255,6 +261,60 @@ const publicArchive = (() => {
     });
     latest = {items, latest:true};
   }
+
+  // The loader supplies references into this packet, never independent stories.
+  function setPriority(rows) {
+    if (rows === null && !priority) return;
+    if (priority && rows && rows.length === priority.items.length &&
+        rows.every((row, i) => row === priority.items[i])) return;
+    // Let readers finish studying valid links without labeling an old list current.
+    const earlier = document.querySelector('#record .priority-desk');
+    if (earlier) {
+      earlier.textContent = 'Earlier selection';
+      earlier.className = '';
+    }
+    const keepLatest = preferLatest && priority && rows !== null;
+    priority = rows === null ? null : {items:rows.slice(), priority:true};
+    if (keepLatest) return;
+    const host = document.querySelector('#edition .overview-links');
+    if (host && !panels[0].hidden && !archiveView()) showLinks(host);
+  }
+
+  function showLinks(host, switching = false) {
+    const book = priority && !preferLatest ? priority : latest;
+    const focusInside = Array.from(host.querySelectorAll('button')).includes(document.activeElement);
+    host.replaceChildren();
+    let active;
+    if (priority) {
+      const modes = element('div', '', 'overview-modes');
+      modes.setAttribute('role', 'group');
+      modes.setAttribute('aria-label', 'Overview order');
+      for (const [label, useLatest] of [['Priority links', false], ['Latest by section', true]]) {
+        const button = action(label, () => {
+          if (preferLatest === useLatest) return;
+          preferLatest = useLatest;
+          try { sessionStorage.setItem(preference, useLatest ? 'latest' : 'priority'); }
+          catch { /* The in-memory choice still applies to future packets. */ }
+          showLinks(host, true);
+        });
+        button.setAttribute('aria-pressed', String(preferLatest === useLatest));
+        if (preferLatest === useLatest) active = button;
+        modes.append(button);
+      }
+      host.append(modes);
+    }
+    if (book.items.length) {
+      host.append(academicEdition(book).view);
+    } else {
+      const quiet = element('div', '', 'overview-quiet');
+      quiet.setAttribute('role', 'status');
+      quiet.append(element('h2', 'No priority links in this update'),
+        element('p', 'Choose Latest by section above or '), jump('#all', 'browse all records →'));
+      host.append(quiet);
+    }
+    if (switching || focusInside) (active || host.querySelector('button')).focus({preventScroll:true});
+  }
+
   function render() {
     const host = document.getElementById('edition');
     const issues = document.getElementById('issues');
@@ -264,7 +324,7 @@ const publicArchive = (() => {
     document.getElementById('range').textContent = indexCount();
     if (past) {
       host.replaceChildren();
-      issues.replaceChildren(jump('#overview', '← Back to the latest links'), academicEdition(issue).view);
+      issues.replaceChildren(jump('#overview', '← Back to The Overview'), academicEdition(issue).view);
       return;
     }
     issues.replaceChildren();
@@ -294,7 +354,9 @@ const publicArchive = (() => {
     host.replaceChildren(search);
     if (keepFocus) input.focus({preventScroll:true});
     if (indexedLinks.length) {
-      host.append(academicEdition(latest).view);
+      const links = element('div', '', 'overview-links');
+      host.append(links);
+      showLinks(links);
     } else {
       const empty = element('div', '', 'empty');
       const waiting = indexState === 'checking';
@@ -307,7 +369,9 @@ const publicArchive = (() => {
       host.append(empty);
     }
   }
-  return {picks, policyLink, leaf, render, syncBook, isLatest:rows => latest && rows === latest.items};
+  return {picks, policyLink, leaf, render, syncBook, setPriority,
+    overviewTitle: rows => priority && rows === priority.items ? 'Priority links' :
+      latest && rows === latest.items ? 'Latest by section' : ''};
 })();
 
 'use strict';
@@ -378,7 +442,7 @@ const researchIndex = (() => {
   function openDesk(rows, index, trigger) {
     const record = document.getElementById('record');
     const top = element('div', '', 'desk-bar');
-    const back = action(publicArchive.isLatest(rows) ? 'Back to Overview' : historicalSite && rows === publicArchive.picks ? 'Back to selections' : 'Back to Ledger', () => reader.close(), 'close-desk');
+    const back = action(publicArchive.overviewTitle(rows) ? 'Back to Overview' : historicalSite && rows === publicArchive.picks ? 'Back to selections' : 'Back to Ledger', () => reader.close(), 'close-desk');
     top.append(element('span', 'Study desk'), back);
     const layout = desk(rows, index);
     record.replaceChildren(top, layout);
@@ -553,7 +617,8 @@ const researchIndex = (() => {
     paper.append(content, nav);
     if (inReader) {
       const aside = element('div', '', 'desk-index');
-      const header = element('h3', publicArchive.isLatest(rows) ? 'Latest by section' : historicalSite && rows === publicArchive.picks ? 'In this selection' : 'In this ledger');
+      const header = element('h3', publicArchive.overviewTitle(rows) || (historicalSite && rows === publicArchive.picks ? 'In this selection' : 'In this ledger'));
+      if (header.textContent === 'Priority links') header.className = 'priority-desk';
       header.append(element('span', rows.length + (rows.length === 1 ? ' record' : ' records')));
       aside.append(header, drawer);
       layout.append(paper, aside);
@@ -1069,7 +1134,7 @@ function reportCard(item, index, items) {
 // Display labels are separate from article content. Schema 1.1 has no short
 // headlines or assigned desks, so use the exact headline outside the mockup.
 function indexLabel(issue, item) {
-  if (issue.latest) return {desk: previewSubjects.sections[item.category], short: item.title};
+  if (issue.latest || issue.priority) return {desk: previewSubjects.sections[item.category], short: item.title};
   if (historicalSite) return {desk: indexView.subject(item) || item.type, short: item.title};
   if (frozen) return {desk: indexView.subject({report: item}), short: item.short};
   if (localPreview && typeof previewLabels !== 'undefined') {
@@ -1476,6 +1541,8 @@ const subjects = new Map([
 ]);
 const staleAfter = 8 * 3600000;
 let lastItems = [], expiryTimer;
+let priorityPositions = null, priorityTimer;
+const priorityLife = 5 * 86400000;
 const indexStatus = document.getElementById('index-status');
 
 function indexCount() {
@@ -1520,6 +1587,8 @@ function validateIndex(data, now) {
 }
 
 function updateLinks(rows) {
+  clearTimeout(priorityTimer);
+  priorityPositions = null;
   const selector = '.tools input,.tools select,.record-publisher,.record-from,.record-through';
   const remembered = panels.slice(1).map(panel => {
     const controls = [...panel.querySelectorAll(selector)];
@@ -1564,6 +1633,46 @@ function sameLinks(items) {
 
 function expireLinks() {
   if (indexState === 'ready' && Date.now() - lastCheck >= staleAfter) archiveOnly();
+  else if (priorityPositions?.length) showPriorities(priorityPositions);
+}
+
+// Only positions in the current, validated Index may become Overview links.
+// Keep full feed timestamps for aging, including while a tab stays open.
+function showPriorities(positions) {
+  clearTimeout(priorityTimer);
+  const now = Math.max(Date.now(), lastCheck);
+  const until = i => Date.parse(lastItems[i].date) + priorityLife;
+  priorityPositions = positions === null ? null : positions.filter(i => until(i) > now);
+  if (priorityPositions?.length) {
+    const delay = Math.min(...priorityPositions.map(until)) - now;
+    priorityTimer = setTimeout(expireLinks, delay);
+    priorityTimer.unref?.();
+  }
+  try {
+    publicArchive.setPriority(priorityPositions?.map(i => indexedLinks[i]) ?? null);
+  } catch {
+    clearTimeout(priorityTimer);
+    priorityPositions = null;
+    publicArchive.syncBook();
+    publicArchive.render();
+  }
+}
+
+async function readPriorities(raw, signal) {
+  const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', raw));
+  const index = Array.from(hash, b => b.toString(16).padStart(2, '0')).join('');
+  const response = await fetch('./data/overview.json?index=' + index, {
+    cache:'no-store', mode:'same-origin', redirect:'error', credentials:'omit', signal
+  });
+  if (response.status !== 200 || !/^application\/json\b/i.test(response.headers.get('content-type') || '')) return null;
+  const text = await response.text();
+  if (text.length > 192) return null;
+  const {positions} = JSON.parse(text);
+  if (!Array.isArray(positions) || positions.length > 5 || new Set(positions).size !== positions.length ||
+      !positions.every(i => Number.isInteger(i) && i >= 0 && i < lastItems.length)) return null;
+  // Enforce the builder's exact encoding, including its version, packet digest
+  // and field order. Extra fields, repeated keys and a mixed deployment fail.
+  return text === JSON.stringify({version:'priority-1',index,positions})+'\n' ? positions : null;
 }
 
 function scheduleExpiry() {
@@ -1593,7 +1702,9 @@ async function refreshLinks() {
       cache:'no-store', mode:'same-origin', redirect:'error', credentials:'omit', signal:controller.signal
     });
     if (res.status !== 200 || !/^application\/json\b/i.test(res.headers.get('content-type') || '')) throw Error();
-    const text = await res.text();
+    const raw = globalThis.crypto?.subtle && typeof TextDecoder !== 'undefined'
+      ? await res.arrayBuffer() : null;
+    const text = raw ? new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(raw) : await res.text();
     if (id !== sequence) return;
     if (text.length > 300000) throw Error();
     const data = JSON.parse(text);
@@ -1603,13 +1714,24 @@ async function refreshLinks() {
     lastCheck = checked;
     indexState = 'ready';
     if (changed) updateLinks(rows);
-    else if (!archiveView()) document.getElementById('issue-date').textContent = dateFormat.format(checked);
+    else {
+      if (text !== lastBody) showPriorities(null);
+      if (!archiveView()) document.getElementById('issue-date').textContent = dateFormat.format(checked);
+    }
     lastItems = data.items;
     scheduleExpiry();
     lastIssue = issued;
     lastBody = text;
     indexStatus.textContent = rows.length+(rows.length === 1 ? ' recent link' : ' recent links')+' · Checked '+clockFormat.format(checked)+
       (data.responding < 10 ? ' · '+data.responding+'/10 feeds responding' : '');
+    if (raw && rows.length) {
+      // Re-evaluate even when a fresh collection has the same headlines.
+      // An optional order can never invalidate the current searchable Index.
+      const positions = await readPriorities(raw, controller.signal).catch(() => null);
+      if (id !== sequence || indexState !== 'ready') return;
+      if (Date.now()-checked >= staleAfter) return archiveOnly();
+      showPriorities(controller.signal.aborted ? null : positions);
+    }
   } catch {
     if (id === sequence) archiveOnly();
   } finally {
